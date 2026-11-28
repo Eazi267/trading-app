@@ -22,11 +22,6 @@ export function saveConsent(preferences) {
 // Until the person chooses, remembering preferences stays off (privacy by default).
 export function preferencesAllowed() { return getConsent()?.preferences === true }
 
-export function onConsentChange(fn) {
-  window.addEventListener(EVENT, fn)
-  return () => window.removeEventListener(EVENT, fn)
-}
-
 // Delete saved preference items when someone withdraws permission.
 const PREFERENCE_KEYS = ['pulse_theme', 'pulse_accent', 'pulse_fav_markets']
 export function clearPreferenceStorage() {

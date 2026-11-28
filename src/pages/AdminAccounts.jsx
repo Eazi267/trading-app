@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import { UserPlus, ShieldCheck, Search } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import ToggleSwitch from '../components/ToggleSwitch.jsx'
@@ -26,6 +27,8 @@ export default function AdminAccounts() {
   }, [])
   useEffect(() => { loadAdmins() }, [loadAdmins])
   const [search, setSearch] = useState('')
+  const [ptab, setPtab] = useState('accounts') // phone section
+  const on = (id) => ' pk-sec' + (ptab === id ? ' on' : '')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -56,11 +59,13 @@ export default function AdminAccounts() {
         <div className="dz-muted">Create staff accounts and control what each one can access. Every admin tier's exact permissions are listed beside the form, so none of this is guesswork once an account exists.</div>
       </header>
 
-      <AdminSecurityControls />
+      <PhoneTabs label="Admin sections" value={ptab} onChange={setPtab} options={[{ id: 'accounts', label: 'Accounts' }, { id: 'new', label: 'New admin' }, { id: 'security', label: 'Security' }]} />
+
+      <div className={'pk-sec' + (ptab === 'security' ? ' on' : '')}><AdminSecurityControls /></div>
 
       <div className="dz-grid">
         <div className="dz-main">
-          <div className="dz-card">
+          <div className={'dz-card' + on('accounts')}>
             <div className="cl-tools">
               <h3 style={{ margin: 0, flex: '1 1 auto' }}>All admin accounts ({admins.length})</h3>
               <label className="cl-search" style={{ flex: '0 1 240px' }}>
@@ -101,7 +106,7 @@ export default function AdminAccounts() {
         </div>
 
         <aside className="dz-side">
-          <div className="dz-card">
+          <div className={'dz-card' + on('new')}>
             <div className="dz-card-head"><h3><UserPlus size={15} className="st-ico" />New admin account</h3></div>
             {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
             {created && <div className="st-ok" style={{ marginBottom: 12 }}>Admin account created.</div>}
@@ -120,7 +125,7 @@ export default function AdminAccounts() {
             <button type="button" className="btn-primary pg-start-btn" onClick={handleCreate}><UserPlus size={15} /> Create admin account</button>
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card' + on('new')}>
             <div className="dz-card-head"><h3><ShieldCheck size={15} className="st-ico" />What each tier can do</h3></div>
             <div className="rf-list">
               {ADMIN_TIER_LIST.map((t) => (

@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useSkeleton } from '../hooks/useSkeleton.js'
-import { getTradeStats, getProfitBreakdown, getActiveTradeCount, getClosedPositions } from '../utils/analytics.js'
+import { getTradeStats, getProfitBreakdown, getActiveTradeCount, getClosedPositions, getROI } from '../utils/analytics.js'
 import { getTier } from '../config/tiers.js'
 import { resolveDisplayCurrency, formatCurrency } from '../config/currencies.js'
 import PerformanceHero from '../components/PerformanceHero.jsx'
@@ -73,6 +73,9 @@ export default function ClientDashboard() {
           kycOn={Boolean(settings.kycEnabled || currentUser.kycRequired)}
           needsVerify={Boolean((settings.kycEnabled || currentUser.kycRequired) && (!currentUser.kyc || currentUser.kyc.status === 'rejected'))}
           hasSessions={mySessions.length > 0}
+          profit={profit} roi={getROI(transactions, currentUser.id)} stats={stats} activeTrades={activeTrades}
+          openPositions={openPositions} recentTrades={recentTrades}
+          txRows={recentTx.map((t) => ({ id: t.id, label: TX_LABEL[t.type] || t.type, pending: t.status === 'pending', date: t.date, amount: Number(t.amount), effect: txSign(t) * Number(t.amount), isResult: t.type === 'session_settlement' || t.type === 'capped_profit_release' }))}
         />
       )}
 
@@ -125,7 +128,7 @@ export default function ClientDashboard() {
         </div>
       )}
 
-      <div className="dz-row">
+      <div className="dz-row dz-desktop-only">
         <div className="dz-card">
           <div className="dz-card-head"><h3>Open positions</h3><Link to="/sessions">Manage <ArrowRight size={12} /></Link></div>
           {openPositions.length === 0 ? (

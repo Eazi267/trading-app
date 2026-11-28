@@ -5,7 +5,8 @@ import FileDropInput from '../components/FileDropInput.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 
-const DOC_LABELS = { passport: 'Passport', id: 'National ID' }
+import { docsForCountry, docLabel, DOC_TYPES } from '../config/kycDocs.js'
+const DOC_LABELS = new Proxy({}, { get: (_, t) => docLabel(t) })
 
 function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -19,7 +20,7 @@ function readAsDataUrl(file) {
 export default function KycVerification() {
   const { currentUser, submitKycDocument, submitEnhancedKyc } = useAuth()
   const { settings } = useSettings()
-  const acceptedTypes = settings.kycAcceptedDocumentTypes.length ? settings.kycAcceptedDocumentTypes : ['passport', 'id']
+  const acceptedTypes = docsForCountry(currentUser.country, settings.kycAcceptedDocumentTypes)
   const [documentType, setDocumentType] = useState(acceptedTypes[0])
   const [frontImage, setFrontImage] = useState(null)
   const [backImage, setBackImage] = useState(null)
@@ -32,7 +33,7 @@ export default function KycVerification() {
   // Passports don't have a meaningful "back" — that's true regardless
   // of the admin's kycRequireBackSide setting, which only ever
   // applies to two-sided documents like a national ID.
-  const needsBackSide = settings.kycRequireBackSide && documentType !== 'passport'
+  const needsBackSide = settings.kycRequireBackSide && !!DOC_TYPES[documentType]?.twoSided
 
   async function handleSubmit() {
     setError('')
@@ -88,7 +89,7 @@ export default function KycVerification() {
     <Layout pageTitle="Verification">
       <header className="dz-head">
         <h1 className="dz-title">Identity verification</h1>
-        <div className="dz-muted">Verify your identity with a government-issued document. Your account manager reviews it; nothing is processed automatically.</div>
+        <div className="dz-muted">Documents shown are the ones accepted for {currentUser.country || 'your country'}. Verify your identity with a government-issued document. Your account manager reviews it; nothing is processed automatically.</div>
       </header>
 
       <div className="dz-grid kv-grid">

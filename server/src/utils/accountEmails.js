@@ -68,6 +68,18 @@ export async function sendPasswordChangedNotice(user) {
   })
 }
 
+// Sent to the OLD address when the email on an account is changed, so a
+// hijacker can't quietly redirect the account without the owner finding out.
+export async function sendEmailChangedNotice(oldEmail, name, newEmail) {
+  const brand = await brandName()
+  await sendMailSafe({
+    to: oldEmail,
+    subject: `${brand}: the email on your account was changed`,
+    text: `Hi ${name},\n\nThe email on your ${brand} account was just changed to ${newEmail}. If this was you, no action is needed. If it wasn't, contact support immediately.\n`,
+    html: `<p>Hi ${escapeHtml(name)},</p><p>The email on your ${escapeHtml(brand)} account was just changed to <strong>${escapeHtml(newEmail)}</strong>. If this was you, no action is needed. If it wasn't, contact support immediately.</p>`
+  })
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 }

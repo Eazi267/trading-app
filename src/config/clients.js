@@ -11,10 +11,6 @@ export function getClients(users) {
   return users.filter((u) => u.role === 'user')
 }
 
-export function getClientById(users, id) {
-  return getClients(users).find((u) => u.id === id)
-}
-
 export function getClientCount(users) {
   return getClients(users).length
 }

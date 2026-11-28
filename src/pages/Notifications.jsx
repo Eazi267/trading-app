@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
-import { getNotificationMeta } from '../config/notificationTypes.js'
+import { getNotificationMeta, notificationTarget } from '../config/notificationTypes.js'
 
 function formatDate(iso) {
   return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -25,6 +27,15 @@ export default function Notifications() {
   const { currentUser } = useAuth()
   const { getNotificationsForUser, markAsRead, markAllAsRead } = useNotifications()
   const [filter, setFilter] = useState('all')
+  const [openId, setOpenId] = useState(null)
+  const navigate = useNavigate()
+  const isAdmin = currentUser.role === 'admin'
+  function openNotification(n) {
+    if (!n.read) markAsRead(n.id)
+    const target = notificationTarget(n, isAdmin)
+    if (target) navigate(target)
+    else setOpenId(openId === n.id ? null : n.id)
+  }
 
   const myNotifications = getNotificationsForUser(currentUser.id)
   const unreadCount = myNotifications.filter((n) => !n.read).length
@@ -68,14 +79,23 @@ export default function Notifications() {
               {g.items.map((n) => {
                 const { icon: Icon, colorVar } = getNotificationMeta(n.type)
                 return (
-                  <button key={n.id} type="button" className={'nt-item' + (n.read ? '' : ' unread')} onClick={() => markAsRead(n.id)}>
-                    <span className="nt-icon" style={{ color: colorVar }}><Icon size={18} /></span>
-                    <span className="nt-body">
-                      <span className="nt-top"><strong>{n.title}</strong><span className="nt-time">{g.label === 'Earlier' ? formatDate(n.date) : timeOnly(n.date)}</span></span>
-                      <span className="nt-msg">{n.message}</span>
-                    </span>
-                    {!n.read && <span className="nt-dot" aria-label="Unread" />}
-                  </button>
+                  <div key={n.id}>
+                    <button type="button" className={'nt-item' + (n.read ? '' : ' unread')} onClick={() => openNotification(n)} aria-expanded={openId === n.id}>
+                      <span className="nt-icon" style={{ color: colorVar }}><Icon size={18} /></span>
+                      <span className="nt-body">
+                        <span className="nt-top"><strong>{n.title}</strong><span className="nt-time">{g.label === 'Earlier' ? formatDate(n.date) : timeOnly(n.date)}</span></span>
+                        <span className="nt-msg">{n.message}</span>
+                      </span>
+                      {!n.read && <span className="nt-dot" aria-label="Unread" />}
+                      {notificationTarget(n, isAdmin) && <ChevronRight size={16} className="nt-go" aria-hidden="true" />}
+                    </button>
+                    {openId === n.id && (
+                      <div className="nt-detail">
+                        <p>{n.message}</p>
+                        <small>{new Date(n.date).toLocaleString()}</small>
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </section>

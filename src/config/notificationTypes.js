@@ -1,6 +1,6 @@
 import {
   Zap, TrendingUp, TrendingDown, Trophy, ArrowDownCircle, ArrowUpCircle,
-  Wallet, Award, Layers, Bell, Hourglass, Gift, Receipt, MessageSquare, Megaphone, LifeBuoy
+  Wallet, Award, Layers, Bell, Hourglass, Gift, Receipt, MessageSquare, Megaphone, LifeBuoy, ClipboardCheck, ShieldCheck, UserPlus
 } from 'lucide-react'
 
 // One source of truth for how each notification type looks — icon
@@ -26,9 +26,43 @@ export const NOTIFICATION_META = {
   admin_message: { icon: MessageSquare, colorVar: 'var(--accent-bright)' },
   admin_broadcast: { icon: Megaphone, colorVar: 'var(--accent-bright)' },
   support_reply: { icon: LifeBuoy, colorVar: 'var(--accent-bright)' },
+  admin_request: { icon: ClipboardCheck, colorVar: 'var(--accent-bright)' },
+  admin_support: { icon: LifeBuoy, colorVar: 'var(--accent-bright)' },
+  admin_kyc: { icon: ShieldCheck, colorVar: 'var(--accent-bright)' },
+  admin_signup: { icon: UserPlus, colorVar: 'var(--success)' },
   referral_bonus: { icon: Gift, colorVar: 'var(--success)' }
 }
 
 export function getNotificationMeta(type) {
   return NOTIFICATION_META[type] || { icon: Bell, colorVar: 'var(--text-secondary)' }
+}
+
+// Where a notification should take you when you tap it. null = no page for it,
+// so the notification expands in place to show everything it says.
+// `isAdmin` matters because the same kind of event lives on different pages
+// for a client and for an admin.
+export function notificationTarget(n, isAdmin = false) {
+  const m = n.meta || {}
+  switch (n.type) {
+    case 'admin_support': return m.caseId ? `/admin/support?case=${m.caseId}` : '/admin/support'
+    case 'support_reply': return m.caseId ? `/support?case=${m.caseId}` : '/support'
+    case 'admin_kyc':
+    case 'admin_signup':
+    case 'admin_request': return m.userId ? `/admin/users/${m.userId}` : '/admin/users'
+    case 'referral_bonus': return '/referral'
+    case 'deposit_approved':
+    case 'withdrawal_approved':
+    case 'balance_update': return m.transactionId ? `/transaction-history?tx=${m.transactionId}` : '/transaction-history'
+    case 'fee_charged':
+    case 'fee_paid': return '/balance'
+    case 'trade_opened':
+    case 'trade_closed_profit':
+    case 'trade_closed_loss':
+    case 'session_settled_profit':
+    case 'session_settled_loss':
+    case 'capped_profit_pending':
+    case 'capped_profit_released': return isAdmin ? null : (m.sessionId ? `/sessions?session=${m.sessionId}` : '/sessions')
+    case 'tier_changed': return isAdmin ? null : '/sessions'
+    default: return null
+  }
 }

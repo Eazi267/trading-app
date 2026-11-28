@@ -135,11 +135,3 @@ export function clampDuration(tierId, requestedDays) {
   return Math.min(max, Math.max(min, Math.round(requestedDays)))
 }
 
-// Given a deposit amount, find the tier band it falls into.
-// Returns null if it's at/above LARGE_ACCOUNT_THRESHOLD —
-// callers should treat null as "needs manual review", not
-// as an error.
-export function tierForDeposit(amount) {
-  if (amount >= LARGE_ACCOUNT_THRESHOLD) return null
-  return TIERS.find((t) => amount >= t.minDeposit && amount <= t.maxDeposit) || null
-}

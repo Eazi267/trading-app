@@ -76,3 +76,689 @@
   .login-card .btn-primary { height: 48px; border-radius: 14px; margin-top: 6px; font-size: 15px; }
   .login-card .login-forgot, .login-card a[href*="forgot"] { display: inline-block; margin: 4px 0 10px; }
 }
+
+/* Transaction history summary: one card, headline figure + two columns (no boxes inside a box) */
+@media (max-width: 600px) {
+  .app-shell .pg-hist-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 16px; align-items: start; }
+  .app-shell .pg-hist-stats > div { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; display: block; min-width: 0; }
+  .app-shell .pg-hist-stats > div:nth-child(3) { grid-column: 1 / -1; order: -1; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .app-shell .pg-hist-stats > div:nth-child(3) strong { font-size: 26px; letter-spacing: -.01em; }
+  .app-shell .pg-hist-stats > div:nth-child(2) { padding-left: 16px; border-left: 1px solid var(--border); }
+  .app-shell .pg-hist-stats .dz-label { font-size: 12px; white-space: normal; }
+  .app-shell .pg-hist-stats strong { font-size: 17px; margin-top: 4px; overflow-wrap: anywhere; }
+  .app-shell .pg-hist-stats > div:last-child { display: block; grid-column: 1 / -1; margin-top: 12px; font-size: 11.5px !important; }
+}
+
+/* Slide-in menu: size to the VISIBLE screen (100vh is taller than a phone's real viewport) and always leave room to reach the last item */
+@media (max-width: 900px) {
+  .sidebar { height: 100vh; height: 100dvh; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+}
+
+.gc-mix { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+
+/* ===== Stage 17: phone polish across client + admin pages ===== */
+.ad-phone-actions { display: none; }
+.mk-coin { display: none; }
+
+@media (max-width: 600px) {
+  /* 1. Numbers: clean tabular sans numerals instead of wide monospace (Bybit-style) */
+  .app-shell .mono, .app-shell .dz-bignum, .app-shell .pg-tier-payout, .app-shell .ad-kpi-value, .app-shell .perf-stats strong,
+  .app-shell .tm-price, .app-shell .tm-stat b, .app-shell .tm-session .pnl, .app-shell .tm-kv b, .app-shell .tm-card b,
+  .app-shell .tm-kpis b, .app-shell .tm-plan-row b, .app-shell .tm-table .n, .app-shell .pg-input {
+    font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: 0;
+  }
+  .app-shell .dz-bignum { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+  .app-shell .ad-kpi-value { font-weight: 700; }
+
+  /* 2. Admin: quick-action row with badges, and the dashboard in a phone-friendly order (attention first) */
+  .ad-phone-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: 14px; }
+  .ph-act-ico { position: relative; }
+  .ph-act-badge { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 700 11px/1 inherit; font-style: normal; background: var(--danger); color: #fff; border: 2px solid var(--surface); box-sizing: content-box; }
+  .ad-dash { display: flex; flex-direction: column; gap: var(--m-gap, 14px); }
+  .ad-dash > .dz-main, .ad-dash > .dz-side { display: contents; }
+  .ad-dash .ad-needs { order: 1; } .ad-dash .ad-top { order: 2; } .ad-dash .ad-chart { order: 3; } .ad-dash .ad-recent { order: 4; }
+
+  /* 3. Summary tiles: three tiles share one row instead of leaving one orphaned */
+  .ad-kpis:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ad-kpis:has(> :nth-child(3):last-child) .ad-kpi { padding: 12px 10px; gap: 4px; }
+  .ad-kpis:has(> :nth-child(3):last-child) .ad-kpi-ico { display: none; }
+  .ad-kpis:has(> :nth-child(3):last-child) .ad-kpi-label { font-size: 11.5px; }
+  .ad-kpis:has(> :nth-child(3):last-child) .ad-kpi-value { font-size: 20px; }
+
+  /* 4. Settings: Account ID card stacks instead of squeezing the ID into a narrow column */
+  .app-shell .st-side > .dz-card:first-child { display: block; }
+  .app-shell .st-id { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap; }
+  .app-shell .st-id .mono { font-size: 17px; font-weight: 700; white-space: nowrap; }
+
+  /* 5. Balance quick buttons: three equal full-width buttons */
+  .app-shell .dz-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .app-shell .dz-actions .dz-btn { justify-content: center; text-align: center; height: 44px; border-radius: 12px; padding: 0 8px; }
+
+  /* 6. Markets list: coin badge + coloured change pill, like the home screen */
+  .app-shell .mk-coin { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 13px; background: var(--accent-bg); color: var(--accent-bright); }
+  .app-shell .mk-row { gap: 11px; padding: 12px 6px; }
+  .app-shell .mk-row-price { justify-items: end; gap: 4px; }
+  .app-shell .mk-row-price > span:first-child { font-weight: 600; font-size: 14px; }
+  .app-shell .mk-pill { display: inline-block; min-width: 64px; text-align: center; padding: 4px 8px; border-radius: 8px; font-size: 12px !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .app-shell .mk-pill.up { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+  .app-shell .mk-pill.down { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+  .app-shell .mk-pill.flat { background: var(--surface-2); color: var(--text-secondary); }
+  .app-shell .mk-row-arrow { display: none; }
+  /* an empty chart shouldn't leave a big blank block above the list */
+  .app-shell .dz-empty { min-height: 0 !important; padding: 22px 12px; }
+
+  /* 7. Client / admin list rows: compact chips so the name and balance have room */
+  .app-shell .rf-item .dz-chip, .app-shell .ad-chip { font-size: 10.5px; padding: 2px 8px; }
+}
+
+/* Stage 17 fixes: beat older, more specific phone rules */
+@media (max-width: 600px) {
+  /* amounts that carry the monospace font inline or through P&L colour classes */
+  .app-shell [style*="JetBrains"], .app-shell [style*="JetBrains"] *, .app-shell .pnl-up, .app-shell .pnl-down,
+  .app-shell .investment-card-amount, .app-shell .investment-card-pnl, .app-shell .stat-value, .app-shell .ticker-price { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+
+  /* the first card of a side column is normally a 2-up "numbers" grid; Balance buttons and Account ID need a normal block */
+  .app-shell .dz-side > .dz-card:first-child:has(.dz-actions), .app-shell .st-side > .dz-card:first-child { display: block !important; }
+  .app-shell .dz-side > .dz-card:first-child:has(.dz-actions) .dz-actions { display: grid !important; grid-template-columns: 1fr 1fr 1fr; gap: 8px; flex-wrap: initial; }
+  .app-shell .dz-side > .dz-card:first-child:has(.dz-actions) .dz-btn { width: 100%; justify-content: center; height: 46px; border-radius: 13px; padding: 0 6px; font-weight: 700; }
+
+  /* three summary tiles stay on ONE row (an older rule stretched the last one across its own row) */
+  .ad-kpis.ad-kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; }
+  .ad-kpis.ad-kpis-3 > .ad-kpi { grid-column: auto !important; padding: 12px 10px; gap: 4px; }
+  .ad-kpis.ad-kpis-3 .ad-kpi-ico { display: none; }
+  .ad-kpis.ad-kpis-3 .ad-kpi-label { font-size: 11.5px; line-height: 1.25; }
+  .ad-kpis.ad-kpis-3 .ad-kpi-value { font-size: 20px; }
+}
+
+/* ---------- Stage 18: Referral Network page ---------- */
+.rn { display: grid; gap: 14px; }
+.rn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.rn-head .dz-title { display: flex; align-items: center; gap: 8px; }
+.rn-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.rn-msg { color: var(--text-secondary); }
+.rn-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.rn-stats .dz-card { display: grid; gap: 2px; padding: 14px; }
+.rn-stats strong { font-size: 20px; }
+.rn-stats em { font-style: normal; font-size: 12px; color: var(--text-muted); }
+.rn-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.rn-search { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); flex: 1 1 200px; color: var(--text-muted); }
+.rn-search input { border: 0; background: transparent; outline: 0; color: var(--text); width: 100%; font-size: 14px; }
+.rn-canvas-card { padding: 0 !important; overflow: hidden; }
+.rn-canvas { position: relative; height: 460px; touch-action: none; cursor: grab; background: var(--surface-2); }
+.rn-canvas:active { cursor: grabbing; }
+.rn-canvas svg { display: block; user-select: none; }
+.rn-edge { stroke: var(--border); stroke-width: 1.4; }
+.rn-node { cursor: pointer; }
+.rn-node circle:first-child { stroke: var(--surface); stroke-width: 2; }
+.rn-node text { font-size: 10px; fill: var(--text-secondary); pointer-events: none; }
+.rn-node.dim { opacity: .18; }
+.rn-node.on circle:first-child { stroke: var(--accent); stroke-width: 3; }
+.rn-demo { fill: none; stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.rn-zoom { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 6px; }
+.rn-zoom button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.rn-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--border); }
+.rn-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rn-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.rn-demo-key { border: 1px dashed var(--text-muted); background: transparent !important; }
+.rn-info { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.rn-info-nums { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 8px 18px; margin-top: 10px; }
+.rn-info-nums small { display: block; font-size: 11px; color: var(--text-muted); }
+.rn-row { width: 100%; background: transparent; border: 0; border-top: 1px solid var(--border); text-align: left; color: inherit; cursor: pointer; }
+.rn-row:first-of-type { border-top: 0; }
+@media (max-width: 600px) {
+  .rn-stats { grid-template-columns: repeat(2, 1fr); }
+  .rn-canvas { height: 380px; }
+}
+
+/* ---------- Stage 18b: phone layout for client trading controls + scenario page ---------- */
+@media (max-width: 600px) {
+  /* Clients list: money tile is wide, so it gets its own full row instead of being clipped */
+  .ad-kpis.ad-kpis-3.cl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ad-kpis.ad-kpis-3.cl-kpis > .ad-kpi:last-child { grid-column: 1 / -1 !important; }
+  .ad-kpis.ad-kpis-3.cl-kpis .ad-kpi-value { font-size: 24px; }
+
+  /* Leverage / duration: input + Apply on one line, the explanation underneath */
+  .ud-ctl { flex-wrap: wrap !important; gap: 8px !important; }
+  .ud-ctl input { flex: 1 1 0; min-width: 0; width: auto !important; padding: 11px 12px !important; font-size: 14px !important; border-radius: 10px !important; }
+  .ud-ctl button { flex: none; padding: 11px 18px !important; border-radius: 10px !important; }
+  .ud-help { flex: 1 1 100%; font-size: 12px; line-height: 1.45; }
+
+  /* Open a position: tidy grid, full-width inputs and button */
+  .ud-open { display: grid !important; grid-template-columns: 1fr auto; gap: 10px !important; align-items: center; padding: 16px !important; }
+  .ud-open > select { min-width: 0; padding: 11px 12px !important; border-radius: 10px !important; font-size: 14px !important; }
+  .ud-open > .ud-px { text-align: right; font-weight: 600; font-size: 14px !important; }
+  .ud-open > .segment-tabs, .ud-open > input, .ud-open > button, .ud-open > .ud-help { grid-column: 1 / -1; }
+  .ud-open > .segment-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .ud-open > .segment-tabs .segment-tab { justify-content: center; }
+  .ud-open > input { width: 100% !important; box-sizing: border-box; padding: 12px !important; border-radius: 10px !important; font-size: 14px !important; }
+  .ud-open > button { width: 100%; padding: 13px !important; border-radius: 12px !important; font-size: 14.5px !important; white-space: normal; }
+
+  /* Open positions: one card per position instead of a table wider than the phone */
+  table.ud-pos, table.ud-pos tbody, table.ud-pos tr, table.ud-pos td { display: block; width: 100%; box-sizing: border-box; }
+  table.ud-pos thead { display: none; }
+  table.ud-pos tr { padding: 12px 16px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  table.ud-pos td { padding: 0 !important; border: 0 !important; text-align: left !important; width: auto; }
+  table.ud-pos td:first-child { grid-column: 1 / -1; font-size: 15px; }
+  table.ud-pos td[data-label]::before { content: attr(data-label); display: block; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; font-family: inherit; }
+  table.ud-pos td:last-child { grid-column: 1 / -1; margin-top: 6px; }
+  table.ud-pos td:last-child button { width: 100%; padding: 10px !important; border-radius: 10px; }
+
+  /* Scenario control */
+  .sc-session-card { margin-bottom: 14px; }
+  .sc-session-card select { width: 100%; font-size: 14px; text-overflow: ellipsis; }
+  .sc-pairs { gap: 8px; margin-bottom: 14px; }
+  .sc-pair { padding: 10px 14px; }
+  /* three stat tiles become three tidy rows: label on the left, value on the right */
+  .ad-kpis.ad-kpis-3.sc-kpis { grid-template-columns: 1fr !important; gap: 8px; }
+  .ad-kpis.ad-kpis-3.sc-kpis > .ad-kpi { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 12px 14px; }
+  .ad-kpis.ad-kpis-3.sc-kpis .ad-kpi-ico { display: none; }
+  .ad-kpis.ad-kpis-3.sc-kpis .ad-kpi-label { font-size: 13px; }
+  .ad-kpis.ad-kpis-3.sc-kpis .ad-kpi-value { font-size: 18px !important; text-align: right; }
+  .ad-kpis.ad-kpis-3.sc-kpis .ad-kpi > .dz-muted { grid-column: 1 / -1; font-size: 12px; }
+  .sc-seg { gap: 8px; }
+  .sc-seg-btn { padding: 10px 16px; }
+}
+
+@media (max-width: 600px) {
+  /* Client header: avatar + name/email on one row, chips wrap underneath (they used to squeeze the name into a thin column) */
+  .cd-head { gap: 10px 12px; }
+  .cd-who { flex: 1 1 calc(100% - 70px); min-width: 0; }
+  .cd-who .dz-title { font-size: 24px; line-height: 1.15; }
+  .cd-who .dz-muted { font-size: 12.5px; line-height: 1.45; }
+  .cd-head > .dz-chip { flex: none; }
+}
+
+@media (max-width: 600px) {
+  table.ud-pos { min-width: 0 !important; width: 100% !important; }
+  table.ud-pos tr { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  table.ud-pos td { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  /* odd tile out (Time left) takes the whole row instead of leaving a hole */
+  .ud-sess-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* ---------- Stage 19: stress-test hardening (huge amounts, very long names / text) ---------- */
+/* Boxes in grids and rows may shrink below their content, so one wide value cannot widen the whole page */
+.dz-grid > *, .dz-row > *, .dz-side > *, .dz-main > *, .ad-kpis > *, .stats-grid > *, .ph-bal-split > *, .cd-sec, .panel { min-width: 0; }
+/* Numbers: one line, shrunk by utils/fitNumbers.js when needed (never wrapped mid-digit) */
+.ph-bal-num, .ph-bal-split b, .ad-kpi-value, .cl-bal, .rf-item > .mono, .dz-num { white-space: nowrap; max-width: 100%; }
+.ph-bal-split > div, .ad-kpi > * { min-width: 0; }
+.rf-item > .mono, .cl-bal { flex: 0 1 auto; min-width: 0; text-align: right; }
+.rf-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.ad-kpi-label { overflow-wrap: anywhere; }
+/* Free text (names, notes, subjects, messages, references): long unbroken strings wrap inside their box.
+   Money is NOT in this list: amounts shrink (fitNumbers.js) instead of breaking mid-digit. */
+.sp-case, .sp-case > *, .sp-case-top strong, .sp-thread-head h3, .chat-bubble, .chat-bubble *,
+.cd-who, .cd-who *, .nt-item, .nt-item *, .dropdown-item, .dropdown-item *, .entity-card-title, .dz-card h3 { overflow-wrap: anywhere; min-width: 0; }
+.dz-muted, .entity-card-meta, .entity-card-body { overflow-wrap: break-word; min-width: 0; }
+.dz-bignum, .dz-stats strong, .pg-hist-stats strong, .st-num, .tm-price { white-space: nowrap; max-width: 100%; }
+.sp-case-top { min-width: 0; }
+.sp-case-top strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-grid > *, .sp-cases { min-width: 0; }
+.chat-bubble { max-width: 100%; }
+@media (max-width: 600px) {
+  /* keep the Start session button from sitting on top of the amount chips: leave room under the form */
+  .app-shell .pg-start { padding-bottom: 84px; }
+}
+
+/* page sections never size themselves to their widest child: they take the screen width */
+.page-content > *, .dz > *, .ph-home, .ph-home > * { min-width: 0; max-width: 100%; }
+.sp-thread-head > div:first-child { flex: 1 1 0; min-width: 0; }
+.sp-thread-head .dz-muted, .sp-thread-head h3 { overflow-wrap: anywhere; }
+.sp-pane, .sp-list, .ib-grid > * { min-width: 0; }
+
+/* ---------- Stage 20: dispute ---------- */
+.tx-dispute { border-top: 1px solid var(--border); padding-top: 12px; }
+.tx-dispute-btn { display: inline-flex; align-items: center; gap: 8px; width: 100%; justify-content: center; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.tx-dispute-btn:hover { border-color: var(--accent); color: var(--accent-bright); }
+.tx-dispute-title { font-weight: 650; font-size: 14px; margin-bottom: 10px; }
+.tx-dispute-reasons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tx-dispute-chip { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.tx-dispute-chip.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-bright); font-weight: 600; }
+.tx-dispute-note { width: 100%; min-height: 70px; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; resize: none; }
+.tx-dispute-actions { display: flex; gap: 8px; margin-top: 10px; }
+.tx-dispute-actions .tx-btn { flex: 1; justify-content: center; padding: 11px 14px; }
+
+/* Action rows (Deposit / Withdraw / Invest ...): same height, same baseline.
+   The filled button used to carry a 6px top margin and no border, so it sat lower than its outlined neighbours. */
+.dz-actions { align-items: stretch; }
+.dz-actions > .dz-btn, .dz-actions > .btn-primary { margin: 0; box-sizing: border-box; border: 1px solid transparent; min-height: 44px; }
+.dz-actions > .dz-btn-o { border-color: var(--border); }
+.dz-actions > .dz-btn-o:hover { border-color: var(--accent); }
+.dz-actions > .btn-primary:hover { transform: none; }
+
+/* Deposit / Withdraw form: the submit button sits at the END of the form, in normal flow (it used to float over the fields) */
+@media (max-width: 600px) {
+  .app-shell .pg-tx .pg-start-btn, .app-shell .pg-start .pg-start-btn { position: static !important; top: auto !important; bottom: auto !important; box-shadow: none; margin-top: 18px; }
+}
+
+/* deposit details box with copy actions */
+.dep-info { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.dep-info-text { font-size: 12.5px; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.dep-info-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dep-copy { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--text); }
+.rf-code .copy-btn, .rf-code button { margin-left: 6px; }
+
+/* ---------- Stage 20: colour scheme editor ---------- */
+.cs { display: grid; gap: 14px; }
+.cs-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cs-prev { border: 1px solid; border-radius: 14px; padding: 10px; min-width: 0; }
+.cs-prev-top { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 8px; }
+.cs-prev-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-prev-mark { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+.cs-prev-mode { font-size: 10.5px; opacity: .7; }
+.cs-prev-card { border: 1px solid; border-radius: 12px; padding: 10px; display: grid; gap: 4px; }
+.cs-prev-num { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.cs-prev-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+.cs-prev-btn { padding: 6px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 650; }
+.cs-prev-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 650; }
+.cs-current { font-size: 12.5px; color: var(--text-secondary); }
+.cs-current b { color: var(--text); margin-right: 6px; }
+.cs-h { margin: 6px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; padding: 2px; }
+.cs-tile { position: relative; display: grid; gap: 6px; text-align: left; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.cs-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cs-dots { display: flex; }
+.cs-dots i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); margin-right: -6px; box-shadow: 0 0 0 1px var(--border); }
+.cs-name { font-size: 12.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-tick { position: absolute; top: 8px; right: 8px; color: var(--accent-bright); }
+.cs-own { display: grid; gap: 12px; }
+.cs-field { display: grid; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.cs-hexrow { display: flex; gap: 8px; align-items: center; }
+.cs-hexrow input[type=color] { width: 52px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: none; padding: 2px; cursor: pointer; }
+.cs-hexrow input[type=text] { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-family: 'JetBrains Mono', monospace; }
+.cs-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cs-chip { padding: 8px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.cs-chip.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-bright); font-weight: 650; }
+.cs-actions, .cs-save { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cs-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cs-ghost:hover { border-color: var(--accent); color: var(--accent-bright); }
+.cs-hint { margin: 0; font-size: 11.5px; color: var(--text-muted); }
+.cs-switch { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.cs-switch input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); }
+.cs-switch small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.cs-save .btn-primary { margin: 0; padding: 12px 18px; flex: 1 1 auto; justify-content: center; }
+.cs-ok { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--success); }
+@media (max-width: 420px) { .cs-previews { grid-template-columns: 1fr; } }
+
+/* Balance split legend: long amounts never overlap the next column */
+.pg-split-legend > div { min-width: 0; }
+.pg-split-legend strong { display: block; max-width: 100%; white-space: nowrap; }
+@media (max-width: 600px) { .app-shell .pg-split-legend { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* The click ripple sets position:relative on buttons. Any leftover bottom/top offset would then push a button out of place, so static buttons never carry one. */
+.btn-primary:not(.pg-start-btn) { bottom: auto; }
+@media (max-width: 600px) { .app-shell .pg-tx .pg-start-btn, .app-shell .pg-start .pg-start-btn { bottom: auto !important; top: auto !important; } }
+/* Touch screens keep :hover after a tap: no lift or glow stuck on the button afterwards */
+@media (hover: none) {
+  .btn-primary:hover, .dz-btn:hover { transform: none; filter: none; }
+}
+
+/* Trading sessions on a phone: a compact card per session instead of a wide table; the start-session form stacks inside the screen */
+@media (max-width: 600px) {
+  .ud-sess-form { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; padding: 12px 14px !important; }
+  .ud-sess-form > select { grid-column: 1 / -1; width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; padding: 11px 12px !important; border-radius: 10px !important; font-size: 14px !important; }
+  .ud-sess-form > input { width: 100% !important; min-width: 0; box-sizing: border-box; padding: 11px 12px !important; border-radius: 10px !important; font-size: 14px !important; }
+  .ud-sess-form > button { grid-column: 1 / -1; width: 100%; padding: 12px !important; border-radius: 12px !important; }
+
+  table.ud-sess, table.ud-sess tbody, table.ud-sess tr, table.ud-sess td { display: block; width: 100%; box-sizing: border-box; min-width: 0 !important; }
+  table.ud-sess thead { display: none; }
+  table.ud-sess tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 10px; padding: 11px 14px; border-top: 1px solid var(--border); align-items: start; }
+  table.ud-sess td { padding: 0 !important; border: 0 !important; text-align: left !important; width: auto; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+  table.ud-sess td:first-child { grid-column: 1 / 3; font-size: 14.5px; }
+  table.ud-sess td[data-label="Status"] { grid-column: 3; grid-row: 1; text-align: right !important; }
+  table.ud-sess td[data-label="Started"] { grid-column: 1 / -1; grid-row: 3; }
+  table.ud-sess td[data-label="Result"] { grid-column: 1 / -1; grid-row: 4; font-size: 13.5px; }
+  table.ud-sess td[data-label="Amount"], table.ud-sess td[data-label="Leverage"] { grid-row: 2; }
+  table.ud-sess td[data-label="Amount"] { grid-column: 1 / 3; }
+  table.ud-sess td[data-label="Leverage"] { grid-column: 3; text-align: right !important; }
+  table.ud-sess td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; font-family: inherit; }
+  table.ud-sess td[data-label="Status"]::before, table.ud-sess td[data-label="Started"]::before { display: none; }
+  table.ud-sess td:last-child { grid-column: 1 / -1; grid-row: 5; text-align: left !important; }
+  table.ud-sess td:last-child:empty { display: none; }
+  table.ud-sess td:last-child button { width: 100%; padding: 10px !important; border-radius: 10px; }
+  table.ud-sess td:last-child > div { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
+}
+
+/* Notifications: tappable rows that open the page they are about, or expand in place */
+.nt-item .nt-go { flex: none; color: var(--text-muted); align-self: center; margin-left: 4px; }
+.nt-detail { padding: 2px 16px 14px 62px; border-top: 0; }
+.nt-detail p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.nt-detail small { color: var(--text-muted); font-size: 11.5px; }
+
+/* Colour scheme editor layout. Phone: one column in a sensible order. Desktop: previews stay in view on the left while the palettes scroll on the right. */
+.cs { display: flex; flex-direction: column; gap: 14px; }
+.cs-left, .cs-side { display: contents; }
+.cs-main { display: contents; }
+.cs-side-a > .cs-previews { order: 1; } .cs-side-a > .cs-current { order: 2; }
+.cs-main { order: 3; }
+.cs-side-b { order: 4; }
+.cs-main, .cs-side-b { display: grid; gap: 14px; }
+@media (min-width: 900px) {
+  .cs { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .cs-left { display: grid; gap: 14px; position: sticky; top: 0; align-self: start; grid-column: 1; }
+  .cs-side-a { display: grid; gap: 14px; }
+  .cs-main { grid-column: 2; }
+  .cs-previews { grid-template-columns: 1fr !important; }
+  .cs-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+
+/* Money figures never break mid-number; fitNumbers shrinks them instead */
+.stat-value, .pg-bal-line b, .pg-balance .mono { white-space: nowrap; }
+
+/* ===== Phone-native structure (Stage 22): swipe cards, section tabs, flat list rows ===== */
+.pk-seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.pk-seg::-webkit-scrollbar { display: none; }
+.pk-seg button { flex: none; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; transition: background .18s var(--ease), color .18s var(--ease); }
+.pk-seg button.on { background: var(--accent-bg); color: var(--accent-bright); }
+.pk-seg button i { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent, #fff); display: inline-grid; place-items: center; }
+
+.pk-swipe { margin: 0 -14px; width: calc(100% + 28px); max-width: 100vw; }
+.pk-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 14px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-padding: 0 14px; }
+.pk-track::-webkit-scrollbar { display: none; }
+.pk-slide { flex: 0 0 82%; max-width: 330px; scroll-snap-align: start; min-width: 0; display: flex; }
+.pk-dots { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.pk-dots button { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--border-strong, var(--border)); cursor: pointer; transition: width .2s var(--ease), background .2s var(--ease); }
+.pk-dots button.on { width: 18px; background: var(--accent); }
+
+.ph-card { flex: 1; min-width: 0; display: grid; align-content: start; gap: 4px; padding: 16px; border-radius: 20px; text-decoration: none; color: var(--text); border: 1px solid var(--border);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 11%, var(--surface)) 0%, var(--surface) 70%); box-shadow: 0 1px 2px var(--shadow-color); min-height: 132px; box-sizing: border-box; }
+.ph-card:active { transform: scale(.985); }
+.ph-card-k { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.ph-card-big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; display: block; overflow-wrap: normal; }
+.ph-card small { font-size: 12.5px; color: var(--text-secondary); line-height: 1.4; }
+.ph-card small b { font-weight: 700; }
+.ph-card strong { font-size: 15.5px; }
+.ph-card-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent-bright); margin-bottom: 4px; }
+.ph-card-go { margin-top: auto; padding-top: 8px; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 700; color: var(--accent-bright); }
+
+@media (max-width: 600px) {
+  .ph-sec { display: grid; gap: 4px; }
+  .ph-list { display: grid; margin-top: 2px; }
+  .ph-list .ph-mrow, .ph-line { display: flex; align-items: center; gap: 12px; padding: 13px 2px; border-top: 1px solid var(--border); text-decoration: none; color: var(--text); min-height: 56px; box-sizing: border-box; }
+  .ph-list > :first-child { border-top: 0; }
+  .ph-line:active, .ph-list .ph-mrow:active { background: var(--surface-2); }
+  .ph-line-ico { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-secondary); }
+  .ph-line-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .ph-line-main strong { font-size: 14.5px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .ph-line-main small { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-line-val { flex: none; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+  .ph-tag { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-bright); }
+  .ph-empty { margin: 0; padding: 26px 8px; text-align: center; color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
+  .ph-more { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 14px 0 6px; font-size: 13.5px; font-weight: 700; color: var(--accent-bright); text-decoration: none; border-top: 1px solid var(--border); }
+}
+
+/* Performance: own phone layout. The desktop version of the page is hidden on phones, and the phone one on wide screens. */
+.pa { display: none; }
+@media (max-width: 600px) {
+  .an-desktop { display: none !important; }
+  .pa { display: grid; gap: 14px; }
+  .pa-hero { padding: 4px 2px 0; }
+  .pa-k { font-size: 13px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pa-big { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; white-space: nowrap; }
+  .pa-roi { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+  .pa-roi b { font-weight: 700; }
+  .pa-periods { margin: 16px 0 0; display: grid; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .pa-periods > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 2px; border-top: 1px solid var(--border); }
+  .pa-periods > div:first-child { border-top: 0; }
+  .pa-periods dt { font-size: 13.5px; color: var(--text-secondary); }
+  .pa-periods dd { margin: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+  .pa-sec { display: grid; gap: 12px; }
+  .pa-sec h3 { margin: 6px 0 0; font-size: 14.5px; color: var(--text); }
+  .pa-note { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+  .pa-note svg { flex: none; margin-top: 2px; color: var(--accent-bright); }
+  .pa-chart { height: 240px; margin: 0 -4px; }
+  .pa-chart-sm { height: 200px; }
+  .pa-win { display: flex; align-items: center; gap: 14px; }
+  .pa-win b { display: block; font-size: 15px; }
+  .pa-win small { color: var(--text-muted); font-size: 12.5px; }
+  .pa-rows { margin: 0; display: grid; }
+  .pa-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 2px; border-top: 1px solid var(--border); }
+  .pa-rows > div:first-child { border-top: 0; }
+  .pa-rows dt { font-size: 14px; color: var(--text-secondary); }
+  .pa-rows dd { margin: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+  .pa-alloc { display: grid; gap: 14px; }
+  .pa-alloc-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 6px; gap: 10px; }
+  .pa-alloc-top span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .pa-alloc-top i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .pa-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+  .pa-bar span { display: block; height: 100%; border-radius: 3px; }
+  .pa-empty { margin: 0; color: var(--text-muted); font-size: 13.5px; }
+  .pa-ranges { display: flex; gap: 6px; }
+  .pa-ranges button { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; min-height: 36px; cursor: pointer; }
+  .pa-ranges button.on { background: var(--accent-bg); color: var(--accent-bright); border-color: transparent; }
+}
+
+.ph-card-big, .ph-bal-split b, .pa-rows dd, .pa-alloc-top b { white-space: nowrap; }
+@media (max-width: 600px) { .ph-bal-split { gap: 14px; } .ph-bal-split > div { min-width: 0; } }
+
+/* Phone section tabs: tabs and the hide/show only exist on phones */
+.pk-phone-only { display: none; }
+@media (max-width: 600px) {
+  .pk-phone-only { display: block; margin: 0 0 12px; }
+  .pk-sec.pk-sec:not(.on), .dz-side > .dz-card.pk-sec:not(.on) { display: none !important; }
+}
+
+/* Support on a phone: the case list, and tapping a case opens the conversation full screen (with a back button) */
+.pk-back { display: none; }
+@media (max-width: 600px) {
+  .sp-grid { display: block; }
+  .sp-grid:not(.sp-open) .sp-pane { display: none; }
+  .sp-grid.sp-open .sp-list { display: none; }
+  .pk-back { display: inline-flex; align-items: center; gap: 2px; margin: -4px 0 10px -6px; padding: 8px 10px; border: 0; background: transparent; color: var(--accent-bright); font: inherit; font-size: 14px; font-weight: 700; border-radius: 10px; cursor: pointer; min-height: 40px; }
+  .sp-pane .chat-thread { min-height: 0; max-height: none; height: calc(100dvh - 400px); min-height: 240px; }
+  .sp-case { padding: 14px 12px; }
+}
+@media (max-width: 600px) { .pk-empty { margin: 18px 0; text-align: center; color: var(--text-muted); font-size: 14px; } }
+
+/* ---------- Stage 23: Balance, Markets, History (phone only) ---------- */
+@media (max-width: 600px) {
+  /* Balance: flat hero, actions straight under it */
+  .pg-balance.dz-hero { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 2px 0 !important; }
+  .pg-balance .dz-bignum { font-size: 34px; white-space: nowrap; }
+  .pg-balance .pg-split-legend > div { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .pg-balance .pg-split-legend strong { margin-left: auto; white-space: nowrap; }
+  .pg-balance .pg-split-legend em { flex-basis: 100%; text-align: right; font-style: normal; color: var(--text-muted); font-size: 12px; margin-top: -4px; }
+  .dz-side .dz-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dz-side .dz-actions .dz-btn { justify-content: center; text-align: center; padding: 11px 6px; }
+
+  /* History: keep titles on one line, amounts never wrap */
+  .entity-card-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entity-card-body { min-width: 0; flex: 1 1 0; }
+  .entity-card .mono, .entity-card [class*="pnl-"] { white-space: nowrap; }
+  .pg-hist-stats { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+
+  /* Markets: flatten the market list into plain rows */
+  .mk-grid .dz-side .dz-card, .mk-grid > .dz-card:not(.mk-chart) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .mk-wrap { border-top: 1px solid var(--border); }
+}
+
+/* Stage 23: stacked label/number/hint inside side cards, even with very large balances */
+@media (max-width: 600px) {
+  .dz-side > .dz-card { display: block !important; }
+  .dz-side > .dz-card .dz-num { white-space: nowrap; font-size: clamp(18px, 7vw, 26px); }
+  .dz-side > .dz-card .dz-muted { white-space: normal; word-break: break-all; }
+}
+
+/* Stage 23: history/investment rows stay as one line: icon | title + meta | amount */
+@media (max-width: 600px) {
+  .entity-card { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 10px; padding: 12px 0 !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; box-shadow: none !important; }
+  .entity-card .icon-badge { flex: none; }
+  .entity-card-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11.5px; }
+  .entity-card > div:last-child { text-align: right; max-width: 42%; }
+  .entity-card > div:last-child > div { font-size: 14px !important; }
+}
+
+/* Stage 24: bottom bar shrinks to an icon pill while scrolling down (Sofascore style) */
+@media (max-width: 900px) {
+  .m-bar { transition: left .25s var(--ease), right .25s var(--ease), padding .25s var(--ease), transform .24s var(--ease), opacity .2s ease; }
+  .m-bar-tab span { max-height: 14px; overflow: hidden; transition: max-height .2s var(--ease), opacity .15s ease; }
+  .m-bar-tab { transition: padding .25s var(--ease), color .2s ease, background .2s ease; }
+  .m-bar-plus { transition: width .25s var(--ease), height .25s var(--ease), margin .25s var(--ease), transform .22s var(--ease); }
+  .m-bar.compact { left: 16%; right: 16%; padding: 5px 6px; }
+  .m-bar.compact .m-bar-tab span { max-height: 0; opacity: 0; }
+  .m-bar.compact .m-bar-tab { padding: 9px 2px; }
+  .m-bar.compact .m-bar-tab.active { background: color-mix(in srgb, var(--accent-bright) 16%, transparent); }
+  .m-bar.compact .m-bar-plus { width: 42px; height: 42px; margin: 0 2px; box-shadow: 0 6px 14px -6px var(--glow, rgba(0,0,0,.4)); }
+  .m-bar.compact .m-bar-plus svg { width: 22px; height: 22px; }
+  .m-bar { align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .m-bar, .m-bar * { transition: none !important; } }
+
+/* ---------- Stage 25: admin pages on phone ---------- */
+@media (max-width: 600px) {
+  .ad-desktop-only { display: none !important; }
+  .ad-phone-hero .ad-ph-k { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+  .ad-phone-hero .ad-ph-big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin-top: 4px; white-space: nowrap; max-width: 100%; }
+  .ad-phone-hero .ad-ph-sub { font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 12px; }
+  .ad-phone-hero .ad-ph-sub a { color: var(--accent-bright); font-weight: 600; text-decoration: none; }
+  /* list rows: name + detail truncate, amount never wraps */
+  .rf-item .rf-who { min-width: 0; flex: 1 1 0; }
+  .ad-top .rf-who strong, .ad-top .rf-who .dz-muted, .ad-recent .rf-who strong, .ad-recent .rf-who .dz-muted, .cl-row .rf-who strong, .cl-row .rf-who .dz-muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .au-row .rf-who .dz-muted { white-space: normal; overflow-wrap: anywhere; }
+  .rf-item > .mono { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+  /* audit log filters: one swipeable row instead of a tall stack */
+  .cl-tools:has(.cl-sort ~ .cl-sort) { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; }
+  .cl-tools:has(.cl-sort ~ .cl-sort) > * { flex: none; }
+  .cl-tools:has(.cl-sort ~ .cl-sort) .cl-search { min-width: 220px; }
+  .cl-tools:has(.cl-sort ~ .cl-sort)::-webkit-scrollbar { display: none; }
+  /* client detail: balance tiles as flat rows */
+  .ud-bal-panel .stats-grid { display: block !important; padding: 4px 16px 8px !important; }
+  .ud-bal-panel .stat-card { display: flex !important; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 12px 0 !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .ud-bal-panel .stat-card:first-child { border-top: 0 !important; }
+  .ud-bal-panel .stat-label { font-size: 13px; }
+  .ud-bal-panel .stat-value { margin-left: auto; white-space: nowrap; font-size: 16px; }
+  .ud-bal-panel .stat-card > div:nth-child(3) { flex-basis: 100%; text-align: right; }
+  .ad-chart .dz-card-head { flex-wrap: wrap; gap: 8px; }
+}
+.cl-more { width: 100%; margin-top: 12px; justify-content: center; }
+.ad-ph-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-bright); cursor: pointer; }
+@media (max-width: 600px) {
+  .cl-row .cl-chev { display: none; }
+  .cl-row .cl-tags { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; margin-top: 4px; }
+  .cl-row .cl-bal { font-size: 13.5px; }
+}
+@media (max-width: 600px) {
+  /* request rows: details on top, amount + action buttons on their own right-aligned line */
+  .rq-row { flex-wrap: wrap; }
+  .rq-row .rf-who strong, .rq-row .rf-who .dz-muted { white-space: normal; }
+  .rq-row .rq-amt { margin-left: auto; }
+  .rq-row .rq-actions { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .tm-kpis > div { min-width: 0; overflow: hidden; }
+  .tm-kpis b { display: block; white-space: nowrap; max-width: 100%; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 600px) {
+  /* campaign / scenario rows: details get the full width, the action button drops underneath */
+  .sc-row { flex-wrap: wrap; }
+  .sc-row .rf-who { flex: 1 1 calc(100% - 52px); }
+  .sc-row .rf-who strong { white-space: normal; overflow-wrap: anywhere; }
+  .sc-row > .dz-btn-o, .sc-row > button { margin-left: 44px; }
+}
+@media (max-width: 600px) {
+  /* notifications: title on its own line, the time sits small underneath it */
+  .nt-top { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .nt-top strong { white-space: normal; }
+  .nt-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .nt-item { gap: 10px; }
+}
+
+/* ---------- Stage 27: slim admin client rows ---------- */
+.cl-line { display: none; }
+@media (max-width: 600px) {
+  .cl-tags { display: none !important; }
+  .cl-line { display: block; font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cl-row { padding: 10px 2px !important; gap: 10px !important; align-items: center; background: transparent !important; border-radius: 0 !important; }
+  .cl-row .rf-av { width: 36px; height: 36px; font-size: 12px; flex: none; }
+  .cl-row .rf-who strong { font-size: 14.5px; line-height: 1.25; }
+  .cl-row .cl-meta { font-size: 12px; }
+  .cl-row .cl-bal { font-size: 14px; font-weight: 700; }
+  .cl-row + .cl-row { border-top: 1px solid var(--border); }
+  .cl-row.flagged .rf-av { box-shadow: 0 0 0 2px var(--danger); }
+}
+
+/* Stage 27: trading console tabs become three equal pills on phone */
+.tm-short { display: none; }
+@media (max-width: 600px) {
+  .tm-long { display: none; }
+  .tm-short { display: inline; }
+  .tm-tabs { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px !important; margin: 12px 12px 4px; padding: 4px !important; border: 0 !important; background: var(--surface-2, rgba(128,128,128,.12)); border-radius: 999px; }
+  .tm-tabs button { padding: 9px 4px !important; margin: 0 !important; border: 0 !important; border-radius: 999px; font-size: 13px; text-align: center; }
+  .tm-tabs button.on { background: var(--surface, #fff); color: var(--accent-bright); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+}
+
+/* Stage 28 — session detail modal + clickable rows */
+.entity-card.clickable{cursor:pointer}
+.sd-rows{display:flex;flex-direction:column}
+.sd-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.sd-row span{color:var(--text-muted);text-transform:capitalize;min-width:0}
+.sd-row b{font-family:'JetBrains Mono',monospace;font-weight:600;white-space:nowrap}
+.sd-sub{margin:16px 0 4px;font-size:13px}
+.sd-none{color:var(--text-muted);font-size:13px}
+
+/* Stage 28 — colour-marked client states (all widths) */
+.cl-row.st-flag{box-shadow:inset 3px 0 0 var(--danger)}
+.cl-row.st-pend{box-shadow:inset 3px 0 0 #f5a524}
+.cl-row.st-live{box-shadow:inset 3px 0 0 #2ecc71}
+.cl-st{font-weight:600}
+.cl-st-flag{color:var(--danger)} .cl-st-pend{color:#f5a524} .cl-st-live{color:#2ecc71}
+.cl-chip-flag{color:var(--danger);border-color:var(--danger)}
+.cl-chip-pend{color:#f5a524;border-color:#f5a524}
+.cl-chip-live{color:#2ecc71;border-color:#2ecc71}
+@media (max-width:600px){
+  .cl-row.st-flag,.cl-row.st-pend,.cl-row.st-live{padding-left:10px!important}
+  .cl-row .cl-line-d{display:none!important}
+  /* slim Awaiting-action rows: one line, small inline buttons */
+  .rq-row{flex-wrap:wrap!important;align-items:center;gap:8px!important;padding:10px 2px!important}
+  .rq-row .rf-who{flex:1 1 0;min-width:0}
+  .rq-row .rf-who strong,.rq-row .rf-who .dz-muted,.rq-row .rq-note{display:block;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+  .rq-row .rq-proofs{display:none}
+  .rq-row .rq-amt{margin-left:0!important;flex:none;font-size:13.5px}
+  .rq-row .rq-actions{flex:none!important;flex-basis:auto!important;width:auto!important;display:flex;gap:4px;flex-wrap:nowrap!important}
+  .rq-row .rq-actions .icon-btn{width:30px;height:30px}
+  .rq-row .rq-actions .dz-btn-o{padding:4px 8px;font-size:11px}
+  .rq-row .rq-correct{flex-basis:100%}
+}
+
+/* Stage 28 — fee switch + compact pay button (all widths) */
+.fee-switch{display:flex;align-items:center;gap:6px;width:100%;margin:-4px 0 14px;padding:8px 12px;border-radius:10px;border:1px solid #f5a524;background:rgba(245,165,36,.08);color:var(--text);font-size:12.5px;cursor:pointer;text-align:left}
+.fee-switch span{margin-left:auto;display:inline-flex;align-items:center;gap:3px;color:#f5a524;font-weight:600;white-space:nowrap}
+.fee-pay-btn{display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;border:1px solid var(--accent-bright);background:transparent;color:var(--accent-bright);font-size:12.5px;font-weight:600;cursor:pointer;width:auto!important;max-width:none}
+.fee-pay-btn:hover:not(:disabled){background:var(--accent-bright);color:#fff}
+.fee-pay-btn:disabled{opacity:.6;cursor:default}
+
+/* Stage 28 — public Home, phone only (desktop untouched) */
+@media (max-width:600px){
+  .hx-sec{padding-top:28px!important}
+  .hx-band{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+  /* tiers → swipe cards */
+  .hx-tiers{display:flex!important;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .hx-tiers::-webkit-scrollbar{display:none}
+  .hx-tiers .hx-tier{flex:0 0 78%;scroll-snap-align:center;padding:14px!important;gap:6px}
+  .hx-tiers .hx-tier > p{display:none}
+  .hx-tiers .hx-kv{padding:5px 0;font-size:12.5px}
+  .hx-tiers .hx-tier .btn-primary{margin-top:6px;padding:9px!important;font-size:13px!important}
+  /* instruments table → list rows */
+  .hx-table{padding:4px 12px!important;overflow:visible!important}
+  .hx-table table,.hx-table tbody{display:block;width:100%}
+  .hx-table thead{display:none}
+  .hx-table tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"sym price" "src price";align-items:center;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--border)}
+  .hx-table tr:last-child{border-bottom:none}
+  .hx-table td{display:block;padding:0!important;border:none!important}
+  .hx-table td:nth-child(1){grid-area:sym}
+  .hx-table td:nth-child(2){display:none}
+  .hx-table td:nth-child(3){grid-area:src;padding-left:40px!important}
+  .hx-table td:nth-child(4){grid-area:price;font-size:14px;white-space:nowrap}
+  /* features + steps → compact swipe */
+  .hx-feats,.hx-steps{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
+  .hx-feats::-webkit-scrollbar,.hx-steps::-webkit-scrollbar{display:none}
+  .hx-feats > .hx-card,.hx-steps > .hx-card{flex:0 0 72%;scroll-snap-align:center;padding:14px!important}
+}
+
+/* Stage 29 — transaction type tag on Awaiting rows */
+.rq-type{font-weight:700;font-size:11.5px;letter-spacing:.02em;text-transform:uppercase;color:var(--text-muted)}
+.rq-type-deposit{color:#2ecc71}
+.rq-type-withdrawal{color:#e5484d}
+.rq-type-fee_payment{color:#f5a524}
+.rq-type-session_settlement{color:#5b8def}
+.rq-type-capped_profit_release{color:#a66bf0}

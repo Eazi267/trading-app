@@ -1,4 +1,4 @@
-import { LayoutDashboard, PiggyBank, ListChecks, ArrowLeftRight, Gift, Settings, Users, Sliders, CandlestickChart, BarChart3, Bell, History, Sparkles, Megaphone, Building2, ClipboardList, ShieldCheck, Mail, TrendingUp, UserCog, LifeBuoy } from 'lucide-react'
+import { LayoutDashboard, PiggyBank, ListChecks, ArrowLeftRight, Gift, Settings, Users, Sliders, CandlestickChart, BarChart3, Bell, History, Sparkles, Network, Megaphone, Building2, ClipboardList, ShieldCheck, Mail, TrendingUp, UserCog, LifeBuoy } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
@@ -68,7 +68,8 @@ function adminSections(settings, currentUser, supportUnreadCount) {
         ...(can('support') ? [{ to: '/admin/support', label: 'Support Inbox', icon: LifeBuoy, badge: supportUnreadCount }] : []),
         ...(can('support') ? [{ to: '/admin/broadcast', label: 'Broadcast Message', icon: Megaphone }] : []),
         ...(can('manageSettings') ? [{ to: '/admin/scenario', label: 'Scenario Control', icon: Sliders }] : []),
-        ...(can('manageSettings') && settings.showReferrals ? [{ to: '/admin/referral-campaigns', label: 'Referral Campaigns', icon: Gift }] : [])
+        ...(can('manageSettings') && settings.showReferrals ? [{ to: '/admin/referral-campaigns', label: 'Referral Campaigns', icon: Gift }] : []),
+        ...(can('manageSettings') && settings.showReferrals ? [{ to: '/admin/referral-network', label: 'Referral Network', icon: Network }] : [])
       ]
     },
     ...(can('finance') ? [{

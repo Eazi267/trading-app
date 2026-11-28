@@ -1,9 +1,11 @@
 import { useState, useRef } from 'react'
 import { Camera, Lock, Wallet, ShieldAlert, Bitcoin, Coins, Landmark } from 'lucide-react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
-import { CURRENCIES, COUNTRY_CURRENCY, COUNTRIES } from '../config/currencies.js'
+import { CURRENCIES, COUNTRY_CURRENCY } from '../config/currencies.js'
+import { CountryField, PhoneFields, splitPhone, joinPhone, dialFor } from '../components/CountryPhoneFields.jsx'
 import { CRYPTO_CHAINS, METHOD_LABELS } from '../config/paymentMethods.js'
 import PasswordField from '../components/PasswordField.jsx'
 import CopyButton from '../components/CopyButton.jsx'
@@ -12,8 +14,9 @@ import TwoFactorPanel from '../components/TwoFactorPanel.jsx'
 const METHOD_ICONS = { usdt: Coins, btc: Bitcoin }
 
 export default function Settings() {
-  const { currentUser, updateProfile, changePassword, bindWallet } = useAuth()
+  const { currentUser, updateProfile, changeEmail, changePassword, bindWallet } = useAuth()
   const { createCase } = useSupport()
+  const [ptab, setPtab] = useState('profile') // phone section
   const [walletMethod, setWalletMethod] = useState('usdt')
   const [walletChain, setWalletChain] = useState(CRYPTO_CHAINS.usdt[0])
   const [walletAddress, setWalletAddress] = useState('')
@@ -40,7 +43,7 @@ export default function Settings() {
   const [form, setForm] = useState({
     name: currentUser.name || '',
     email: currentUser.email || '',
-    phone: currentUser.phone || '',
+    ...(() => { const sp = splitPhone(currentUser.phone, currentUser.country || 'Nigeria'); return { phoneCode: sp.code, phoneLocal: sp.local } })(),
     country: currentUser.country || 'Nigeria',
     // Defaults to whatever the client's country maps to, but is a
     // free choice from here on — someone living abroad from their
@@ -49,6 +52,20 @@ export default function Settings() {
     avatar: currentUser.avatar || ''
   })
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState('')
+
+  const [emailOpen, setEmailOpen] = useState(false)
+  const [emailForm, setEmailForm] = useState({ newEmail: '', password: '' })
+  const [emailMsg, setEmailMsg] = useState({ error: '', ok: '' })
+
+  async function handleEmailChange() {
+    setEmailMsg({ error: '', ok: '' })
+    const result = await changeEmail(emailForm.newEmail, emailForm.password)
+    if (result.error) return setEmailMsg({ error: result.error, ok: '' })
+    setEmailForm({ newEmail: '', password: '' })
+    setEmailOpen(false)
+    setEmailMsg({ error: '', ok: 'Email changed. Log in with the new address from now on. We sent a verification code to it, and a notice to the old address.' })
+  }
 
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
   const [pwError, setPwError] = useState('')
@@ -60,6 +77,8 @@ export default function Settings() {
       // Changing country re-suggests a currency, but only if the
       // person hasn't already made an explicit currency choice this
       // session — don't fight a deliberate override.
+      // Changing country also switches the +code at the start of the phone number.
+      if (field === 'country' && dialFor(value)) next.phoneCode = dialFor(value)
       if (field === 'country' && !f._currencyTouched) {
         next.preferredCurrency = COUNTRY_CURRENCY[value] || next.preferredCurrency
       }
@@ -78,9 +97,14 @@ export default function Settings() {
   }
 
   async function handleSave() {
-    const { _currencyTouched, ...profileFields } = form
+    const { _currencyTouched, email: _email, phoneCode, phoneLocal, ...rest } = form // email has its own, password-protected change
+    setSaveError('')
+    const country = (rest.country || '').trim()
+    if (!country) return setSaveError('Enter your country name.')
+    const profileFields = { ...rest, country, phone: joinPhone(phoneCode, phoneLocal) }
     const result = await updateProfile(profileFields)
-    if (!result.error) setSaved(true)
+    if (result.error) return setSaveError(result.error)
+    setSaved(true)
   }
 
   function handlePwChange(field, value) {
@@ -112,9 +136,10 @@ export default function Settings() {
         <div className="dz-muted">Your profile, withdrawal wallet and password. Changes are saved and reflected everywhere right away.</div>
       </header>
 
+      <PhoneTabs label="Settings sections" value={ptab} onChange={setPtab} options={[{ id: 'profile', label: 'Profile' }, { id: 'security', label: 'Security' }, { id: 'wallet', label: 'Wallet' }]} />
       <div className="dz-grid st-grid">
         <div className="dz-main">
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'profile' ? ' on' : '')}>
             <div className="dz-card-head"><h3>Profile</h3></div>
             <div className="st-avatar-row">
               <button
@@ -141,17 +166,30 @@ export default function Settings() {
               </label>
               <label className="st-f">
                 <span className="pg-label">Email</span>
-                <input className="pg-field" type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
+                <input className="pg-field" type="email" value={currentUser.email || ''} readOnly />
+                {!emailOpen && <button type="button" className="dz-btn dz-btn-o" style={{ marginTop: 8 }} onClick={() => { setEmailOpen(true); setEmailMsg({ error: '', ok: '' }) }}>Change email</button>}
               </label>
+              {emailMsg.ok && <div className="dz-note">{emailMsg.ok}</div>}
+              {emailOpen && (
+                <div className="st-f">
+                  <span className="pg-label">New email</span>
+                  <input className="pg-field" type="email" autoComplete="email" value={emailForm.newEmail} onChange={(e) => setEmailForm((f) => ({ ...f, newEmail: e.target.value }))} placeholder="name@example.com" />
+                  <span className="pg-label" style={{ marginTop: 8 }}>Your current password</span>
+                  <input className="pg-field" type="password" autoComplete="current-password" value={emailForm.password} onChange={(e) => setEmailForm((f) => ({ ...f, password: e.target.value }))} />
+                  {emailMsg.error && <div className="form-error" style={{ marginTop: 8 }}>{emailMsg.error}</div>}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                    <button type="button" className="btn-primary dz-btn" onClick={handleEmailChange} disabled={!emailForm.newEmail || !emailForm.password}>Save new email</button>
+                    <button type="button" className="dz-btn dz-btn-o" onClick={() => { setEmailOpen(false); setEmailMsg({ error: '', ok: '' }) }}>Cancel</button>
+                  </div>
+                </div>
+              )}
               <label className="st-f">
                 <span className="pg-label">Phone number</span>
-                <input className="pg-field" type="tel" value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} placeholder="+234..." />
+                <PhoneFields code={form.phoneCode} local={form.phoneLocal} onCode={(v) => handleChange('phoneCode', v)} onLocal={(v) => handleChange('phoneLocal', v)} />
               </label>
               <label className="st-f">
                 <span className="pg-label">Country</span>
-                <select className="pg-field" value={form.country} onChange={(e) => handleChange('country', e.target.value)}>
-                  {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CountryField value={form.country} onChange={(v) => handleChange('country', v)} />
               </label>
               <label className="st-f st-wide">
                 <span className="pg-label">Display currency</span>
@@ -164,9 +202,10 @@ export default function Settings() {
 
             <button className="btn-primary pg-start-btn" onClick={handleSave}>Save changes</button>
             {saved && <p className="st-ok">Saved.</p>}
+            {saveError && <div className="form-error" style={{ marginTop: 10 }}>{saveError}</div>}
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'security' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Lock size={15} className="st-ico" />Change password</h3></div>
             {pwError && <div className="form-error" style={{ marginBottom: 14 }}>{pwError}</div>}
             <div className="st-form">
@@ -191,7 +230,7 @@ export default function Settings() {
         </div>
 
         <aside className="dz-side st-side">
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'profile' ? ' on' : '')}>
             <div className="dz-label">Account ID</div>
             <div className="st-id">
               <span className="mono">{currentUser.uid}</span>
@@ -200,7 +239,7 @@ export default function Settings() {
             <p className="dz-muted st-hint">Have this ready when contacting support. It identifies your account precisely and can help you back in if you're ever locked out.</p>
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'wallet' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Wallet size={15} className="st-ico" />Withdrawal wallet</h3></div>
             {currentUser.boundWallet ? (
               <>

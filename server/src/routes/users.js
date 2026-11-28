@@ -5,6 +5,8 @@ import { getAvailableBalance } from '../utils/balance.js'
 import { publicUser } from '../utils/publicUser.js'
 import { logAudit } from '../utils/auditLog.js'
 import { requireOtp } from '../middleware/otp.js'
+import bcrypt from 'bcryptjs'
+import { sendVerificationCode, sendEmailChangedNotice } from '../utils/accountEmails.js'
 
 const router = Router()
 
@@ -27,6 +29,8 @@ const SELF_EDITABLE_FIELDS = { name: 'name', phone: 'phone', avatar: 'avatar', c
 
 router.patch('/me', requireAuth, async (req, res) => {
   const updates = req.body || {}
+  if ('country' in updates && (typeof updates.country !== 'string' || !updates.country.trim() || updates.country.length > 60)) return res.status(400).json({ error: 'Enter a valid country name.' })
+  if ('phone' in updates && updates.phone != null && (typeof updates.phone !== 'string' || updates.phone.length > 40)) return res.status(400).json({ error: 'Phone number is too long.' })
   const setClauses = []
   const values = []
   for (const [key, column] of Object.entries(SELF_EDITABLE_FIELDS)) {
@@ -51,6 +55,26 @@ router.patch('/me', requireAuth, async (req, res) => {
     details: { updatedFields: Object.keys(updates).filter((k) => k in SELF_EDITABLE_FIELDS) }
   })
 
+  res.json({ user: publicUser(rows[0]) })
+})
+
+// Changing the login email. Needs the current password (so a stolen open
+// session can't hijack the account), signs the old address a notice, marks
+// the new address unverified and emails it a code. The session stays signed in.
+router.post('/me/email', requireAuth, async (req, res) => {
+  const newEmail = String(req.body?.newEmail || '').trim().toLowerCase()
+  const password = String(req.body?.password || '')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || newEmail.length > 254) return res.status(400).json({ error: 'Enter a valid email address.' })
+  if (newEmail === String(req.user.email).toLowerCase()) return res.status(400).json({ error: 'That is already your email.' })
+  if (!(await bcrypt.compare(password, req.user.password_hash))) return res.status(400).json({ error: 'Your password is wrong.' })
+  const { rows: taken } = await pool.query('SELECT 1 FROM users WHERE email = $1', [newEmail])
+  if (taken.length) return res.status(409).json({ error: 'An account with that email already exists.' })
+
+  const oldEmail = req.user.email
+  const { rows } = await pool.query('UPDATE users SET email = $1, email_verified_at = NULL WHERE id = $2 RETURNING *', [newEmail, req.user.id])
+  await logAudit({ action: 'email_changed', actor: req.user, targetUserId: req.user.id, targetUserName: req.user.name, details: { from: oldEmail, to: newEmail } })
+  sendEmailChangedNotice(oldEmail, req.user.name, newEmail).catch((e) => console.error('email-change notice failed:', e.message))
+  sendVerificationCode(rows[0]).catch((e) => console.error('verification email failed:', e.message))
   res.json({ user: publicUser(rows[0]) })
 })
 

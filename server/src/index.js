@@ -5,6 +5,7 @@ import 'express-async-errors'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
+import compression from 'compression'
 import rateLimit from 'express-rate-limit'
 import authRouter from './routes/auth.js'
 import twoFactorRouter from './routes/twoFactor.js'
@@ -19,6 +20,7 @@ import supportRouter from './routes/support.js'
 import feesRouter from './routes/fees.js'
 import sessionsRouter from './routes/sessions.js'
 import pricesRouter from './routes/prices.js'
+import geoRouter from './routes/geo.js'
 import notificationsRouter from './routes/notifications.js'
 import referralsRouter from './routes/referrals.js'
 import kycRouter from './routes/kyc.js'
@@ -30,6 +32,7 @@ import { startAutoExpirySweep } from './jobs/autoExpiry.js'
 import { refreshTierConfig, startTierSync } from './services/tierSync.js'
 import { refreshControls, startControlsSync } from './utils/appControls.js'
 import { backfillIds } from './utils/uid.js'
+import { backfillNotifications } from './utils/backfillNotifications.js'
 import adminControlsRouter from './routes/adminControls.js'
 import clientEmailRouter from './routes/clientEmail.js'
 
@@ -70,6 +73,8 @@ app.set('trust proxy', process.env.TRUST_PROXY !== undefined ? Number(process.en
 app.disable('x-powered-by')
 // Standard security headers (no sniffing, no framing, HSTS, ...).
 app.use(helmet())
+// gzip JSON responses — typically 70–90% smaller on the wire.
+app.use(compression())
 
 // credentials: true lets the browser send the session cookie to the API.
 app.use(cors({ origin: (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean), credentials: true }))
@@ -103,6 +108,7 @@ app.use('/api/support', supportRouter)
 app.use('/api/fees', feesRouter)
 app.use('/api/sessions', sessionsRouter)
 app.use('/api/prices', pricesRouter)
+app.use('/api/geo', geoRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/referrals', referralsRouter)
 app.use('/api/kyc', kycRouter)
@@ -140,6 +146,8 @@ app.use((err, req, res, next) => {
   // sender's fault: tell them clearly instead of a vague 500.
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That upload is too large. Use a smaller file.' })
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON.' })
+  // A malformed id in the URL (e.g. /transactions/abc) is a bad request, not a server fault.
+  if (err.code === '22P02' || err.code === '22003') return res.status(404).json({ error: 'Not found.' })
   console.error(err)
   res.status(500).json({ error: 'Something went wrong.' })
 })
@@ -150,6 +158,7 @@ app.listen(port, async () => {
   // Load the admin-saved tiers BEFORE the auto-expiry sweep can settle
   // anything, so settlement always uses the real payout caps.
   try { await backfillIds() } catch (err) { console.error('Could not set up IDs:', err.message) }
+  try { await backfillNotifications() } catch (err) { console.error('Could not fill in notifications:', err.message) }
   await refreshTierConfig()
   startTierSync()
   await refreshControls()

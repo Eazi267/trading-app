@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import CopyButton from '../components/CopyButton.jsx'
 import { Link, useSearchParams } from 'react-router-dom'
-import { LifeBuoy, Send, Plus, CheckCircle2, RotateCcw, Receipt } from 'lucide-react'
+import { LifeBuoy, Send, Plus, CheckCircle2, RotateCcw, Receipt, ChevronLeft, ChevronRight, ArrowDownCircle, ArrowUpCircle, TrendingUp, Wallet, ShieldCheck, Gift, HelpCircle } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSupport, CASE_CATEGORIES } from '../context/SupportContext.jsx'
+import { SUPPORT_TOPICS } from '../config/supportTopics.js'
+
+const TOPIC_ICONS = { deposits: ArrowDownCircle, withdrawals: ArrowUpCircle, investments: TrendingUp, balance: Wallet, account: ShieldCheck, referrals: Gift, other: HelpCircle }
 
 function formatTime(iso) {
   return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -18,10 +22,14 @@ export default function Support() {
   const [newSubject, setNewSubject] = useState('')
   const [newCategory, setNewCategory] = useState('general')
   const [newBody, setNewBody] = useState('')
+  const [topicId, setTopicId] = useState(null) // new-case menu: chosen service
+  const [sub, setSub] = useState(null) // new-case menu: chosen problem
+  const topic = SUPPORT_TOPICS.find((t) => t.id === topicId) || null
   const [newError, setNewError] = useState('')
   const [draft, setDraft] = useState('')
   const [replyError, setReplyError] = useState('')
   const threadRef = useRef(null)
+  const [phoneOpen, setPhoneOpen] = useState(Boolean(searchParams.get('case'))) // phone: false = case list, true = conversation
 
   const selected = myCases.find((c) => c.id === selectedCaseId) || null
 
@@ -46,11 +54,13 @@ export default function Support() {
   }, [selected?.messages?.length])
 
   async function handleCreateCase() {
-    const result = await createCase({ subject: newSubject, category: newCategory, body: newBody })
+    const result = await createCase({ subject: newSubject.trim() || (topic && sub ? `${topic.label} — ${sub.label}` : ''), category: newCategory, body: newBody })
     if (result.error) return setNewError(result.error)
     setNewError('')
     setNewSubject('')
     setNewBody('')
+    setTopicId(null)
+    setSub(null)
     setSelectedCaseId(result.case.id)
   }
 
@@ -68,11 +78,11 @@ export default function Support() {
         <div className="dz-muted">Open a case for anything you need help with. Each one is tracked separately, with replies landing here and in your notifications.</div>
       </header>
 
-      <div className="sp-grid">
+      <div className={'sp-grid' + (phoneOpen ? ' sp-open' : '')}>
         <div className="dz-card sp-list">
           <div className="dz-card-head">
             <h3>Your cases ({myCases.length})</h3>
-            <button className="btn-primary sp-new" onClick={() => { setShowNewCase(true); setSelectedCaseId(null) }}>
+            <button className="btn-primary sp-new" onClick={() => { setShowNewCase(true); setSelectedCaseId(null); setPhoneOpen(true); setTopicId(null); setSub(null) }}>
               <Plus size={13} /> New
             </button>
           </div>
@@ -83,7 +93,7 @@ export default function Support() {
               {myCases.map((c) => {
                 const lastMsg = c.messages[c.messages.length - 1]
                 return (
-                  <button key={c.id} type="button" className={'sp-case' + (c.id === selectedCaseId ? ' on' : '')} onClick={() => setSelectedCaseId(c.id)}>
+                  <button key={c.id} type="button" className={'sp-case' + (c.id === selectedCaseId ? ' on' : '')} onClick={() => { setSelectedCaseId(c.id); setPhoneOpen(true) }}>
                     <div className="sp-case-top">
                       <strong>{c.subject}</strong>
                       {c.unreadForClient && <span className="sp-dot" aria-label="Unread reply" />}
@@ -101,29 +111,49 @@ export default function Support() {
         </div>
 
         <div className="dz-card sp-pane">
+          <button type="button" className="pk-back" onClick={() => setPhoneOpen(false)}><ChevronLeft size={18} /> All cases</button>
           {showNewCase ? (
             <>
               <div className="dz-card-head"><h3><Plus size={15} className="st-ico" />New case</h3></div>
-              <div className="st-form">
-                <label className="st-f">
-                  <span className="pg-label">Category</span>
-                  <select className="pg-field" value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
-                    {Object.entries(CASE_CATEGORIES).filter(([id]) => id !== 'appeal').map(([id, label]) => (
-                      <option key={id} value={id}>{label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="st-f">
-                  <span className="pg-label">Subject (optional)</span>
-                  <input className="pg-field" type="text" value={newSubject} onChange={(e) => setNewSubject(e.target.value)} placeholder={CASE_CATEGORIES[newCategory]} />
-                </label>
-                <label className="st-f st-wide">
-                  <span className="pg-label">Message</span>
-                  <textarea className="pg-field" value={newBody} onChange={(e) => setNewBody(e.target.value)} placeholder="What do you need help with?" style={{ minHeight: 120, resize: 'vertical' }} />
-                </label>
-              </div>
-              {newError && <div className="form-error" style={{ marginTop: 10 }}>{newError}</div>}
-              <button className="btn-primary pg-start-btn" onClick={handleCreateCase}>Open case</button>
+              {!topic ? (
+                <div className="sp-menu">
+                  <p className="dz-muted sp-menu-lead">What do you need help with?</p>
+                  {SUPPORT_TOPICS.map((t) => {
+                    const Icon = TOPIC_ICONS[t.id] || HelpCircle
+                    return (
+                      <button key={t.id} type="button" className="sp-opt" onClick={() => setTopicId(t.id)}>
+                        <span className="sp-opt-ico"><Icon size={18} /></span>
+                        <span className="sp-opt-txt"><strong>{t.label}</strong><small>{t.hint}</small></span>
+                        <ChevronRight size={16} className="sp-opt-go" />
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : !sub ? (
+                <div className="sp-menu">
+                  <button type="button" className="sp-crumb" onClick={() => setTopicId(null)}><ChevronLeft size={15} /> All topics</button>
+                  <p className="dz-muted sp-menu-lead">{topic.label}: what is happening?</p>
+                  {topic.subs.map((o) => (
+                    <button key={o.id} type="button" className="sp-opt sp-opt-sub" onClick={() => { setSub(o); setNewCategory(o.category || topic.category) }}>
+                      <span className="sp-opt-txt"><strong>{o.label}</strong></span>
+                      <ChevronRight size={16} className="sp-opt-go" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="sp-crumb" onClick={() => setSub(null)}><ChevronLeft size={15} /> {topic.label}</button>
+                  <div className="sp-picked"><span className="dz-muted">{topic.label}</span><strong>{sub.label}</strong></div>
+                  <div className="st-form">
+                    <label className="st-f st-wide">
+                      <span className="pg-label">Tell us more</span>
+                      <textarea className="pg-field" value={newBody} onChange={(e) => setNewBody(e.target.value)} placeholder={sub.tip} style={{ minHeight: 140 }} />
+                    </label>
+                  </div>
+                  {newError && <div className="form-error" style={{ marginTop: 10 }}>{newError}</div>}
+                  <button className="btn-primary pg-start-btn" onClick={handleCreateCase}>Open case</button>
+                </>
+              )}
             </>
           ) : !selected ? (
             <div className="dz-empty"><LifeBuoy size={20} /><br />Select a case, or open a new one.</div>
@@ -140,7 +170,7 @@ export default function Support() {
               </div>
 
               {selected.relatedTransactionId && (
-                <span className="dz-chip sp-linked"><Receipt size={11} /> Linked to Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}</span>
+                <span className="dz-chip sp-linked"><Receipt size={11} /> Linked to Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}{selected.relatedTransactionRef && <CopyButton value={selected.relatedTransactionRef} label="Copy transaction ID" size={11} />}</span>
               )}
 
               <div className="chat-thread" ref={threadRef}>

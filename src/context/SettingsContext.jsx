@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react'
+import { applyColorScheme, cleanScheme } from '../config/palettes.js'
 import { LineChart, TrendingUp, Zap, Activity, BarChart3, Shield } from 'lucide-react'
 import { BRAND as BRAND_DEFAULTS } from '../config/brand.js'
 import { apiRequest } from '../api/client.js'
@@ -181,6 +182,8 @@ const DEFAULT_SETTINGS = {
   // preset accent swatches in Configurator.jsx. If set, overrides
   // the preset for a more precise brand-color match.
   customPrimaryColor: null,
+  // Site-wide colour scheme chosen by the admin (see config/palettes.js). null = original gold.
+  colorScheme: null,
 
   // Investment mode — controls what happens when a CLIENT commits to
   // a session themselves. 'direct': funds commit and the session
@@ -318,6 +321,19 @@ export function SettingsProvider({ children }) {
       ;['--accent', '--accent-bright', '--accent-dark', '--accent-bg'].forEach((v) => root.style.removeProperty(v))
     }
   }, [settings.customPrimaryColor])
+
+  // The admin's colour scheme. Applied to <html> as CSS variables, and re-applied whenever the
+  // light/dark mode or personal accent changes (those are set by other code on the same element).
+  useEffect(() => {
+    const root = document.documentElement
+    const scheme = cleanScheme(settings.colorScheme)
+    const apply = () => applyColorScheme(root, scheme)
+    apply()
+    if (!scheme) return undefined
+    const observer = new MutationObserver(apply)
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] })
+    return () => observer.disconnect()
+  }, [settings.colorScheme])
 
   // Sends ONLY the changed keys; the server shallow-merges them (and
   // requires the manageSettings permission + writes an audit entry).

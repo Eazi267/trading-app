@@ -8,6 +8,7 @@ import { useNotifications } from './NotificationContext.jsx'
 import { getTier, clampLeverage, clampDuration, TIERS } from '../config/tiers.js'
 import { preferencesAllowed } from '../utils/consent.js'
 import { apiRequest, getToken } from '../api/client.js'
+import { visibleInterval } from '../utils/visibleInterval.js'
 
 const AppContext = createContext(null)
 
@@ -226,8 +227,7 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     refreshOrders()
-    const id = setInterval(refreshOrders, 15000)
-    return () => clearInterval(id)
+    return visibleInterval(refreshOrders, 15000)
   }, [refreshOrders])
 
   // Sessions change on their own (the server's auto-expiry sweep settles
@@ -248,8 +248,7 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     refreshSessions()
-    const id = setInterval(refreshSessions, 15000)
-    return () => clearInterval(id)
+    return visibleInterval(refreshSessions, 15000)
   }, [refreshSessions])
 
   // Used by pull-to-refresh on phones: refetch everything that changes on its own.
@@ -294,8 +293,8 @@ export function AppProvider({ children }) {
         // anymore — bias only ever lives inside sessionScenarios.
         const next = { ...prev, ...serverPricesRef.current }
         setHistory((prevHistory) => {
-          const point = { time: new Date().toLocaleTimeString(), value: next['BTC/USD'], ...next }
-          return [...prevHistory, point].slice(-150)
+          const point = { time: new Date().toLocaleTimeString(), ts: Date.now(), value: next['BTC/USD'], ...next }
+          return [...prevHistory, point].slice(-1200)
         })
 
         // Tick every session's scenarios independently, AND within a
@@ -366,8 +365,8 @@ export function AppProvider({ children }) {
       }
     }
     poll()
-    const id = setInterval(poll, SERVER_PRICE_POLL_MS)
-    return () => { cancelled = true; clearInterval(id) }
+    const stop = visibleInterval(poll, SERVER_PRICE_POLL_MS)
+    return () => { cancelled = true; stop() }
   }, [])
 
   function toggleWatchlist(symbol) {
@@ -1083,6 +1082,14 @@ export function AppProvider({ children }) {
     return { ok: true, caseId: result.caseId }
   }
 
+  // Client DISPUTE: tells support something is wrong with one of the client's own transactions.
+  // The server opens a support case linked to it (POST /api/transactions/:id/dispute).
+  async function disputeTransaction(id, reason, note) {
+    const result = await apiRequest(`/api/transactions/${id}/dispute`, { method: 'POST', body: { reason, note } })
+    if (result.error) return { error: result.error, caseId: result.caseId }
+    return { ok: true, caseId: result.caseId }
+  }
+
   // Notification now happens server-side (routes/transactions.js
   // doesn't currently send one on reject — see server/README.md;
   // worth adding in a future batch, not silently duplicated here in
@@ -1127,6 +1134,7 @@ export function AppProvider({ children }) {
     correctTransactionAmount,
     submitDepositProof,
     appealTransaction,
+    disputeTransaction,
     rejectTransaction,
     referralCampaigns,
     createReferralCampaign,

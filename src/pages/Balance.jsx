@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PiggyBank, Lock, Unlock, Receipt, Tag, Clock, Clock3, TrendingUp, TrendingDown, ArrowRight, X as XIcon } from 'lucide-react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import { useApp, getFeeOwedAmount } from '../context/AppContext.jsx'
@@ -39,6 +40,7 @@ export default function Balance() {
   const { transactions, getBalanceBreakdown, getSessionsForUser, sessionCurrentValue, getOutstandingFees } = useApp()
   const { settings } = useSettings()
   const navigate = useNavigate()
+  const [ptab, setPtab] = useState('overview') // phone section
 
   if (currentUser.role === 'admin') {
     return (
@@ -69,7 +71,8 @@ export default function Balance() {
         <div className="dz-muted">Your balance updates automatically as investments close and transactions are processed.</div>
       </header>
 
-      <div className="dz-grid">
+      <PhoneTabs label="Balance sections" value={ptab} onChange={setPtab} options={[{ id: 'overview', label: 'Overview' }, { id: 'history', label: 'Investments', count: mySessions.length }]} />
+      <div className={'dz-grid pk-sec' + (ptab === 'overview' ? ' on' : '')}>
         <div className="dz-card dz-hero pg-balance">
           <div className="dz-label"><PiggyBank size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Total balance</div>
           <div className="dz-bignum">{formatMoney(total)}</div>
@@ -115,8 +118,8 @@ export default function Balance() {
         <aside className="dz-side">
           <div className="dz-card">
             <div className="dz-actions">
-              <Link to="/transactions" className="btn-primary dz-btn">Deposit</Link>
-              <Link to="/transactions" className="dz-btn dz-btn-o">Withdraw</Link>
+              <Link to="/transactions?tab=deposit" className="btn-primary dz-btn">Deposit</Link>
+              <Link to="/transactions?tab=withdraw" className="dz-btn dz-btn-o">Withdraw</Link>
               <Link to="/sessions" className="dz-btn dz-btn-o">Invest</Link>
             </div>
           </div>
@@ -144,13 +147,13 @@ export default function Balance() {
       </div>
 
       {pendingSessionSettlements !== 0 && (
-        <p className="dz-note pg-info">
+        <p className={'dz-note pg-info pk-sec' + (ptab === 'overview' ? ' on' : '')}>
           A recent session closed with a result of {pendingSessionSettlements >= 0 ? '+' : ''}{formatMoney(pendingSessionSettlements)}. It's held for your account manager's review before it's added to or deducted from your main balance — this applies to both profit and loss results.
         </p>
       )}
 
       {pendingCappedProfit > 0 && (
-        <p className="dz-note pg-info">
+        <p className={'dz-note pg-info pk-sec' + (ptab === 'overview' ? ' on' : '')}>
           A recent session outperformed its tier's payout cap. The extra {formatMoney(pendingCappedProfit)} is held until
           your account manager applies a release fee for it and you pay it in full — check Outstanding Fees below,
           or contact your account manager if you don't see one yet.
@@ -158,7 +161,7 @@ export default function Balance() {
       )}
 
       {outstandingFeeList.length > 0 && (
-        <div className="dz-card" style={{ marginBottom: 16, borderColor: 'var(--danger)' }}>
+        <div className={'dz-card pk-sec' + (ptab === 'overview' ? ' on' : '')} style={{ marginBottom: 16, borderColor: 'var(--danger)' }}>
           <div className="dz-card-head"><h3>Fee Balance — {formatMoney(outstandingFees)} owed</h3></div>
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '0 20px', marginTop: -6, marginBottom: 12 }}>
             Fees are separate from your main balance.
@@ -197,10 +200,10 @@ export default function Balance() {
               )
             })}
           </div>
-          <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
+          <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
             <button
-              className="tx-btn deposit"
-              style={{ padding: '9px 16px', fontSize: 13 }}
+              className="fee-pay-btn"
+              type="button"
               onClick={() => navigate(`/transactions?fee=1&amount=${totalOwed.toFixed(2)}`)}
               disabled={hasPendingFeePayment}
             >
@@ -213,7 +216,7 @@ export default function Balance() {
         </div>
       )}
 
-      <div className="dz-card">
+      <div className={'dz-card pk-sec' + (ptab === 'history' ? ' on' : '')}>
         <div className="dz-card-head">
           <h3>Investment history</h3>
           <Link to="/sessions">Start an investment <ArrowRight size={12} /></Link>

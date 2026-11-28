@@ -7,6 +7,7 @@ import ToastContainer from './ToastContainer.jsx'
 import RippleEffect from './RippleEffect.jsx'
 import EmailVerifyBanner from './EmailVerifyBanner.jsx'
 import PullToRefresh from './PullToRefresh.jsx'
+import { startFittingNumbers } from '../utils/fitNumbers.js'
 
 export default function Layout({ pageTitle, children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -21,6 +22,9 @@ export default function Layout({ pageTitle, children }) {
     document.body.style.overflow = sidebarOpen ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
   }, [sidebarOpen])
+
+  // Shrink any number too wide for its box instead of letting it widen the page (see utils/fitNumbers.js)
+  useEffect(() => startFittingNumbers(document.querySelector('.app-shell')), [pageTitle])
 
   return (
     <div className="app-shell">

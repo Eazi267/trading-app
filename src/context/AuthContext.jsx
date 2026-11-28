@@ -98,6 +98,13 @@ export function AuthProvider({ children }) {
     return { user: result.user }
   }
 
+  async function changeEmail(newEmail, password) {
+    const result = await apiRequest('/api/users/me/email', { method: 'POST', body: { newEmail, password } })
+    if (result.error) return { error: result.error }
+    setCurrentUser(result.user)
+    return { user: result.user }
+  }
+
   async function changePassword(currentPassword, newPassword) {
     const result = await apiRequest('/api/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } })
     if (result.error) return { error: result.error }
@@ -167,11 +174,11 @@ export function AuthProvider({ children }) {
     return users.filter((u) => u.flaggedForReview)
   }
 
-  async function generateDemoClients(count) {
-    const result = await apiRequest('/api/admin/demo-clients', { method: 'POST', body: { count } })
+  async function generateDemoClients(count, options = {}) {
+    const result = await apiRequest('/api/admin/demo-clients', { method: 'POST', body: { count, ...options } })
     if (result.error) return { error: result.error }
     await refreshUsers()
-    return { users: result.users }
+    return { users: result.users, summary: result.summary }
   }
 
   async function removeDemoClients() {
@@ -241,7 +248,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       currentUser, users, loading, refreshUsers,
-      login, completeTwoFactor, signup, logout, updateProfile, changePassword, getReferrals,
+      login, completeTwoFactor, signup, logout, updateProfile, changeEmail, changePassword, getReferrals,
       setUserTier, setClientVip, flagForReview, getFlaggedUsers,
       generateDemoClients, removeDemoClients,
       submitKycDocument, reviewKycSubmission, setKycRequired, submitEnhancedKyc, reviewEnhancedKyc,

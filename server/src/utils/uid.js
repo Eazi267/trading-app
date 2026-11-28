@@ -13,7 +13,6 @@ export function formatUid(prefix, role, date, n) {
   return `${prefix}-${role === 'admin' ? 'A' : 'C'}-${yy}${mm}-${String(n).padStart(4, '0')}`
 }
 
-export const UID_PATTERN = /^[A-Z]{2,4}-[CA]-\d{4}-\d{4,}$/
 
 export async function generateUid(role = 'user', joinedAt = new Date()) {
   const prefix = await getIdPrefix()

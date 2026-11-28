@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import SessionDetailModal from '../components/SessionDetailModal.jsx'
 import { CheckCircle2, Lock, TrendingUp, TrendingDown, Clock3, History, Sparkles, Sprout, Gem, Crown, X, ChevronDown, ArrowDownCircle, ArrowUpCircle } from 'lucide-react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import { useApp, positionEquity } from '../context/AppContext.jsx'
@@ -46,6 +49,9 @@ export default function Sessions() {
   const { currentUser } = useAuth()
   const { transactions, orders, getBalanceBreakdown, getSessionsForUser, startSession, cancelAwaitingSession, closeSession, sessionCurrentValue, getEffectivePricesForSession } = useApp()
   const { settings } = useSettings()
+  const [ptab, setPtab] = useState('invest') // phone section
+  const [params, setParams] = useSearchParams()
+  const [detailId, setDetailId] = useState(params.get('session'))
   const [selectedTier, setSelectedTier] = useState(TIERS[0].id)
   const [duration, setDuration] = useState(TIERS[0].durationDays)
   const [amount, setAmount] = useState('')
@@ -59,6 +65,7 @@ export default function Sessions() {
   const activeSessions = mySessions.filter((s) => s.status === 'active')
   const awaitingSessions = mySessions.filter((s) => s.status === 'awaiting_start')
   const closedSessions = mySessions.filter((s) => s.status === 'closed' || s.status === 'cancelled')
+  const detailSession = detailId ? mySessions.find((x) => x.id === detailId) : null
   const isManaged = settings.investmentMode === 'managed'
 
   // Standard three tiers, plus one VIP tier ONLY if an admin has
@@ -102,7 +109,8 @@ export default function Sessions() {
         </div>
       </header>
 
-      <div className="dz-grid pg-start">
+      <PhoneTabs label="Investment sections" value={ptab} onChange={setPtab} options={[{ id: 'invest', label: 'Invest' }, { id: 'active', label: 'Active', count: awaitingSessions.length + activeSessions.length }, { id: 'past', label: 'Past' }]} />
+      <div className={'dz-grid pg-start pk-sec' + (ptab === 'invest' ? ' on' : '')}>
         <div className="dz-card">
           <div className="dz-card-head"><h3>{isManaged ? 'Commit to an investment' : 'Start a new investment'}</h3></div>
 
@@ -239,7 +247,7 @@ export default function Sessions() {
       </div>
 
       {awaitingSessions.length > 0 && (
-        <div className="dz-card" style={{ marginBottom: 16 }}>
+        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '')} style={{ marginBottom: 16 }}>
           <div className="dz-card-head"><h3><Clock3 size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Awaiting start</h3></div>
           <div>
             {awaitingSessions.map((s) => {
@@ -269,7 +277,7 @@ export default function Sessions() {
       )}
 
       {activeSessions.length > 0 && (
-        <div className="dz-card" style={{ marginBottom: 16 }}>
+        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '')} style={{ marginBottom: 16 }}>
           <div className="dz-card-head"><h3><Sparkles size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Active investments</h3></div>
           {closeError && <div className="form-error" style={{ marginBottom: 12 }}>{closeError}</div>}
           <div>
@@ -388,7 +396,8 @@ export default function Sessions() {
         </div>
       )}
 
-      <div className="dz-card">
+      {awaitingSessions.length + activeSessions.length === 0 && <p className={'pk-sec pk-empty' + (ptab === 'active' ? ' on' : '')}>No active investments right now.</p>}
+      <div className={'dz-card pk-sec' + (ptab === 'past' ? ' on' : '')}>
         <div className="dz-card-head"><h3><History size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Past investments</h3></div>
         {closedSessions.length === 0 ? (
           <div className="dz-empty">No completed investments yet.</div>
@@ -409,7 +418,7 @@ export default function Sessions() {
                 ? 'entity-card-accent-pending'
                 : isProfit ? 'entity-card-accent-profit' : 'entity-card-accent-loss'
               return (
-                <div key={s.id} className={'entity-card ' + accentClass}>
+                <div key={s.id} className={'entity-card clickable ' + accentClass} role="button" tabIndex={0} onClick={() => setDetailId(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') setDetailId(s.id) }}>
                   <div className="icon-badge">{isCancelled ? <X size={18} /> : isProfit ? <TrendingUp size={18} /> : <TrendingDown size={18} />}</div>
                   <div className="entity-card-body">
                     <div className="entity-card-title">{tier?.name || s.tierId} · {formatMoney(s.amount)} committed</div>
@@ -432,6 +441,9 @@ export default function Sessions() {
           </div>
         )}
       </div>
+      {detailSession && (
+        <SessionDetailModal session={detailSession} orders={orders} transactions={transactions} onClose={() => { setDetailId(null); if (params.get('session')) setParams({}, { replace: true }) }} />
+      )}
     </Layout>
   )
 }

@@ -118,9 +118,11 @@
   .hx-band { grid-template-columns: repeat(2, 1fr); row-gap: 22px; }
   .hx-band > div:nth-child(2) { border-right: 0; }
 }
+
 @media (max-width: 560px) {
   .hx-nav { padding: 0 16px; gap: 12px; }
   .hx-wrap { padding: 0 16px; }
   .hx-table th:nth-child(2), .hx-table td:nth-child(2) { display: none; }
   .hx-table th, .hx-table td { padding: 12px 14px; }
 }
+

@@ -69,3 +69,4 @@
   /* A closed drawer must not leak its shadow onto the page. */
   .sidebar:not(.open) { box-shadow: none; }
 }
+

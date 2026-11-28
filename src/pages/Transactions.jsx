@@ -1,4 +1,7 @@
+import { fetchEvidence, forgetEvidence } from '../components/EvidenceImages.jsx'
 import { useState, useEffect } from 'react'
+import CopyButton from '../components/CopyButton.jsx'
+import { PhoneTabs, SwipeCards } from '../components/PhoneKit.jsx'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
 import { ArrowDownCircle, ArrowUpCircle, Inbox, Check, X, Clock, Hourglass, Wallet, Bitcoin, Landmark, Coins, Camera, ChevronDown, Receipt, ArrowRight } from 'lucide-react'
@@ -6,7 +9,7 @@ import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import ScreenshotUploader from '../components/ScreenshotUploader.jsx'
 import TransactionDetailModal from '../components/TransactionDetailModal.jsx'
-import { useApp } from '../context/AppContext.jsx'
+import { useApp, getFeeOwedAmount } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useCountUp } from '../hooks/useCountUp.js'
@@ -68,16 +71,24 @@ function AdminTransactionsView() {
   const [correctionDraft, setCorrectionDraft] = useState({ amount: '', screenshots: [], note: '' })
   const [correctionError, setCorrectionError] = useState('')
   const [viewingTx, setViewingTx] = useState(null)
+  const [atab, setAtab] = useState('awaiting') // phone section
+  const [pendingLimit, setPendingLimit] = useState(30)
+  const aon = (id) => ' pk-sec' + (atab === id ? ' on' : '')
 
-  function startCorrecting(t) {
+  async function startCorrecting(t) {
     setCorrectingId(t.id)
-    setCorrectionDraft({ amount: t.amount, screenshots: t.correctionEvidence || [], note: t.correctionNote || '' })
+    setCorrectionDraft({ amount: t.amount, screenshots: [], note: t.correctionNote || '' })
+    if (t.correctionCount > 0) {
+      const ev = await fetchEvidence(t.id)
+      setCorrectionDraft((d) => (d ? { ...d, screenshots: ev.correction || [] } : d))
+    }
   }
 
   async function saveCorrection(id) {
     const value = parseFloat(correctionDraft.amount)
     if (!value || value <= 0) return
     const result = await correctTransactionAmount(id, value, correctionDraft.screenshots, correctionDraft.note)
+    forgetEvidence(id)
     if (result.error) {
       setCorrectionError(result.error)
       return
@@ -93,14 +104,26 @@ function AdminTransactionsView() {
         <div className="dz-muted">Approve, reject, and analyze every client deposit, withdrawal, and pending profit release.</div>
       </header>
 
-      <div className="ad-kpis">
+      <div className="pk-phone-only ad-phone-hero">
+        <div className="ad-ph-k"><Clock size={14} /> Awaiting action</div>
+        <div className="ad-ph-big mono">{pending.length}</div>
+        <div className="ad-ph-sub">requests waiting for your decision</div>
+        <SwipeCards label="Pending totals">
+          <div className="ph-card"><span className="ph-card-k">Pending deposits</span><b className="ph-card-big mono">{formatMoney(summary.deposits.amount)}</b><small>{summary.deposits.count ?? ''} request{summary.deposits.count === 1 ? '' : 's'}</small></div>
+          <div className="ph-card"><span className="ph-card-k">Pending withdrawals</span><b className="ph-card-big mono">{formatMoney(summary.withdrawals.amount)}</b><small>{summary.withdrawals.count ?? ''} request{summary.withdrawals.count === 1 ? '' : 's'}</small></div>
+          <div className="ph-card"><span className="ph-card-k">Pending profit reviews</span><b className="ph-card-big mono">{formatMoney(summary.cappedProfitReleases.amount)}</b><small>{summary.cappedProfitReleases.count ?? ''} review{summary.cappedProfitReleases.count === 1 ? '' : 's'}</small></div>
+        </SwipeCards>
+      </div>
+      <PhoneTabs label="Request sections" value={atab} onChange={setAtab} options={[{ id: 'awaiting', label: 'Awaiting', count: pending.length }, { id: 'resolved', label: 'Resolved' }, { id: 'chart', label: 'Chart' }]} />
+
+      <div className="ad-kpis ad-desktop-only">
         <AdminKpi icon={ArrowDownCircle} label="Pending deposits" value={summary.deposits.amount} formatter={formatMoney} />
         <AdminKpi icon={ArrowUpCircle} label="Pending withdrawals" value={summary.withdrawals.amount} formatter={formatMoney} />
         <AdminKpi icon={Hourglass} label="Pending profit reviews" value={summary.cappedProfitReleases.amount} formatter={formatMoney} />
         <AdminKpi icon={Clock} label="Total awaiting action" value={pending.length} formatter={(v) => Math.round(v).toString()} alert={pending.length > 0} />
       </div>
 
-      <div className="dz-card">
+      <div className={'dz-card' + aon('awaiting')}>
         <div className="dz-card-head">
           <h3>Awaiting action ({pending.length})</h3>
         </div>
@@ -108,7 +131,7 @@ function AdminTransactionsView() {
           <div className="dz-empty"><Inbox size={20} /><br />Nothing pending right now.</div>
         ) : (
           <div className="rf-list">
-            {pending.map((t) => {
+            {pending.slice(0, pendingLimit).map((t) => {
               const isLockedExcess = t.type === 'capped_profit_release' && !isSessionUnlocked(t.sessionId)
               // fee_payment correction isn't offered here anymore — the
               // backend deliberately doesn't support it yet (it needs
@@ -125,11 +148,11 @@ function AdminTransactionsView() {
                   <span className="rf-av">{t.type === 'deposit' ? <ArrowDownCircle size={16} /> : t.type === 'fee_payment' ? <Receipt size={16} /> : <ArrowUpCircle size={16} />}</span>
                   <span className="rf-who">
                     <strong>
-                      <Link to={`/admin/users/${t.userId}`} className="ad-link">{t.userName}</Link> · {formatType(t.type)}
+                      <Link to={`/admin/users/${t.userId}`} className="ad-link">{t.userName}</Link>
                       {t.clientConfirmed && <span className="rq-badge">Awaiting review</span>}
                     </strong>
                     <span className="dz-muted">
-                      {formatDate(t.date)}
+                      <b className={'rq-type rq-type-' + t.type}>{{ session_settlement: 'Settlement', capped_profit_release: 'Profit release', fee_payment: 'Fee' }[t.type] || formatType(t.type)}</b> · {formatDate(t.date)}
                       {t.type === 'withdrawal' && t.withdrawalMethod && <> · {METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}{t.destinationAddress ? ` → ${t.destinationAddress}` : ''}</>}
                       {(t.type === 'deposit' || t.type === 'fee_payment') && t.depositMethod && <> · via {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}{t.depositReference ? ` · ${t.depositReference}` : ''}</>}
                     </span>
@@ -142,16 +165,14 @@ function AdminTransactionsView() {
                     {wasCorrected && (
                       <span className="rq-note">
                         Requested {formatMoney(t.requestedAmount)} → confirmed {formatMoney(t.amount)}
-                        {t.correctionEvidence?.length > 0 ? ` · ${t.correctionEvidence.length} screenshot${t.correctionEvidence.length === 1 ? '' : 's'}` : ''}
+                        {t.correctionCount > 0 ? ` · ${t.correctionCount} screenshot${t.correctionCount === 1 ? '' : 's'}` : ''}
                       </span>
                     )}
-                    {t.clientConfirmed && t.clientProofEvidence?.length > 0 && (
+                    {t.clientConfirmed && t.clientProofCount > 0 && (
                       <span className="rq-proofs">
-                        {t.clientProofEvidence.map((img, i) => (
-                          <a key={i} href={img} target="_blank" rel="noreferrer" className="file-drop-preview" style={{ margin: 0 }}>
-                            <img src={img} alt={`Client proof ${i + 1}`} style={{ maxWidth: 70, maxHeight: 56 }} />
-                          </a>
-                        ))}
+                        <button type="button" className="dz-btn-o" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => setViewingTx(t)}>
+                          View {t.clientProofCount} proof screenshot{t.clientProofCount === 1 ? '' : 's'}
+                        </button>
                       </span>
                     )}
                   </span>
@@ -198,13 +219,16 @@ function AdminTransactionsView() {
                 </div>
               )
             })}
+            {pending.length > pendingLimit && (
+              <button type="button" className="dz-btn dz-btn-o cl-more" onClick={() => setPendingLimit((n) => n + 30)}>Show more ({pending.length - pendingLimit} left)</button>
+            )}
           </div>
         )}
       </div>
 
       <div className="dz-grid rq-grid">
         <div className="dz-main">
-          <div className="dz-card">
+          <div className={'dz-card' + aon('resolved')}>
             <div className="dz-card-head">
               <h3>Recently resolved</h3>
             </div>
@@ -231,7 +255,7 @@ function AdminTransactionsView() {
         </div>
 
         <aside className="dz-side">
-          <div className="dz-card">
+          <div className={'dz-card' + aon('chart')}>
             <div className="dz-card-head"><h3>Deposits vs withdrawals</h3></div>
             <div className="dz-ranges" role="tablist" aria-label="Range" style={{ marginBottom: 8 }}>
               {[7, 14, 30, 60].map((d) => (
@@ -263,6 +287,13 @@ function RequestTypeIcon({ type }) {
   return <ArrowUpCircle size={17} />
 }
 
+// The admin writes the deposit details as free text. Pull out the wallet address / account number
+// (the first long unbroken token) so the client can copy exactly that.
+function depositAddressOf(text) {
+  const m = String(text || '').match(/[A-Za-z0-9][A-Za-z0-9._:-]{19,}/)
+  return m ? m[0] : null
+}
+
 export default function Transactions() {
   const { transactions, addTransaction, payFeeBalance, accountBalance, getOutstandingFees } = useApp()
   const { currentUser, flagForReview } = useAuth()
@@ -276,6 +307,7 @@ export default function Transactions() {
   const feeMode = searchParams.get('fee') === '1'
   const tabParam = searchParams.get('tab')
   const [activeTab, setActiveTab] = useState(tabParam === 'withdraw' ? 'withdraw' : 'deposit')
+  const [ptab, setPtab] = useState('request') // phone section
   // The phone's quick-actions sheet links here with ?tab=..., even when this page is already open.
   useEffect(() => { if (tabParam === 'withdraw' || tabParam === 'deposit') setActiveTab(tabParam) }, [tabParam])
   const [viewingTx, setViewingTx] = useState(null)
@@ -309,6 +341,12 @@ export default function Transactions() {
   function switchTab(tab) {
     setActiveTab(tab)
     setFormError('')
+  }
+
+  const feeOwedNow = getOutstandingFees(currentUser.id).reduce((sum, fee) => sum + getFeeOwedAmount(fee), 0)
+  function enterFeeMode() {
+    setAmount(feeOwedNow.toFixed(2))
+    setSearchParams({ fee: '1', amount: feeOwedNow.toFixed(2) }, { replace: true })
   }
 
   function exitFeeMode() {
@@ -395,8 +433,9 @@ export default function Transactions() {
         </div>
       </header>
 
+      <PhoneTabs label="Request sections" value={ptab} onChange={setPtab} options={[{ id: 'request', label: 'New request' }, { id: 'recent', label: 'Recent' }]} />
       <div className="dz-grid pg-tx">
-        <div className="dz-card">
+        <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
           <div className="dz-card-head" style={{ marginBottom: 14 }}>
             {feeMode ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, width: '100%' }}>
@@ -416,6 +455,11 @@ export default function Transactions() {
               </div>
             )}
           </div>
+          {!feeMode && activeTab === 'deposit' && feeOwedNow > 0 && (
+            <button type="button" className="fee-switch" onClick={enterFeeMode}>
+              <Receipt size={14} /> You owe {formatCurrency(feeOwedNow, 'USD')} in fees <span>Pay fee instead <ArrowRight size={13} /></span>
+            </button>
+          )}
 
           <div>
             <label className="pg-label" htmlFor="tx-amount">Amount (USD)</label>
@@ -483,8 +527,11 @@ export default function Transactions() {
                       </select>
                     )}
                     {settings.cryptoDepositInfo?.[depositMethod]?.[depositChain] && (
-                      <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface-2)', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10, whiteSpace: 'pre-wrap' }}>
-                        {settings.cryptoDepositInfo[depositMethod][depositChain]}
+                      <div className="dep-info">
+                        <div className="dep-info-text">{settings.cryptoDepositInfo[depositMethod][depositChain]}</div>
+                        <div className="dep-info-actions">
+                          <span className="dep-copy"><CopyButton value={depositAddressOf(settings.cryptoDepositInfo[depositMethod][depositChain]) || settings.cryptoDepositInfo[depositMethod][depositChain]} label="Copy address" size={14} /> Copy address</span>
+                        </div>
                       </div>
                     )}
                     <input
@@ -582,14 +629,14 @@ export default function Transactions() {
         </div>
 
         <aside className="dz-side">
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
             <div className="dz-label"><Wallet size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Your balance (approved only)</div>
             <div className="dz-num mono">{formatMoney(accountBalance)}</div>
             {defaultCurrency.code !== 'USD' && <div className="dz-muted">≈ {formatCurrency(accountBalance, defaultCurrency.code)}</div>}
             <div className="dz-label" style={{ marginTop: 14 }}><Hourglass size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Pending requests</div>
             <div className="dz-num mono">{myPendingCount}</div>
           </div>
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
             <div className="dz-card-head"><h3>How it works</h3></div>
             <ol className="pg-steps">
               <li><b>1</b><span>Submit your request here.</span></li>
@@ -601,7 +648,7 @@ export default function Transactions() {
         </aside>
       </div>
 
-      <div className="dz-card">
+      <div className={'dz-card pk-sec' + (ptab === 'recent' ? ' on' : '')}>
         <div className="dz-card-head"><h3>Your recent requests</h3><Link to="/transaction-history">Full history <ArrowRight size={12} /></Link></div>
           {myRequests.length === 0 ? (
             <div className="dz-empty">No requests yet.</div>

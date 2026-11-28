@@ -81,7 +81,8 @@
   background: var(--accent);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 6px 16px -10px var(--glow);
 }
-[data-theme='light'][data-accent='ember'] .btn-primary:hover { filter: none; background: #d6a23a; }
+[data-theme='light'][data-accent='ember'] .btn-primary:hover,
+[data-theme='light'][data-accent='ember'] .btn-primary:active { filter: none; background: color-mix(in srgb, var(--accent) 86%, #fff); }
 
 /* Configurator swatch reflects the new default accent. */
 .swatch-ember { background: linear-gradient(150deg, #f0c870, #b88a30); }

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Layers, Building2 } from 'lucide-react'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { openCookieSettings } from '../utils/consent.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 // Same footer markup Home.jsx used to hardcode, pulled out for the
 // same reason PublicNav.jsx already exists: About Us, Privacy Policy,
@@ -10,14 +11,19 @@ import { openCookieSettings } from '../utils/consent.js'
 // definition keeps every public page consistent going forward.
 export default function PublicFooter() {
   const { settings } = useSettings()
+  const { currentUser } = useAuth()
 
   return (
     <footer className="home-footer">
-      <div className="home-footer-icon"><Layers size={22} /></div>
-      <h2>Ready to get started?</h2>
-      <Link to="/signup" className="btn-primary" style={{ padding: '13px 24px', fontSize: 15, margin: '0 auto' }}>
-        Create your account <ArrowRight size={16} />
-      </Link>
+      {!currentUser && (
+        <>
+          <div className="home-footer-icon"><Layers size={22} /></div>
+          <h2>Ready to get started?</h2>
+          <Link to="/signup" className="btn-primary" style={{ padding: '13px 24px', fontSize: 15, margin: '0 auto' }}>
+            Create your account <ArrowRight size={16} />
+          </Link>
+        </>
+      )}
       <div style={{ display: 'flex', gap: 18, justifyContent: 'center', marginTop: 20, fontSize: 12.5, flexWrap: 'wrap' }}>
         <Link to="/about" style={{ color: 'var(--text-muted)' }}>About Us</Link>
         <Link to="/terms" style={{ color: 'var(--text-muted)' }}>Terms</Link>

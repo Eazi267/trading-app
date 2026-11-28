@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react'
 import { apiRequest } from '../api/client.js'
 import { useAuth } from './AuthContext.jsx'
+import { visibleInterval } from '../utils/visibleInterval.js'
 
 const NotificationContext = createContext(null)
 
@@ -50,8 +51,7 @@ export function NotificationProvider({ children }) {
     setNotifications([])
     if (!userId) return
     refreshNotifications()
-    const id = setInterval(refreshNotifications, 15000)
-    return () => clearInterval(id)
+    return visibleInterval(refreshNotifications, 15000)
   }, [userId, refreshNotifications])
 
   // notify() used to CREATE records in the browser. Now the server creates

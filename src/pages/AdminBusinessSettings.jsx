@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ColorSchemeEditor from '../components/ColorSchemeEditor.jsx'
 import {
   Image, Info, Gift, DollarSign, ArrowDownToLine, ArrowUpFromLine, Mail,
   HelpCircle, FileText, Shield, Palette, Settings as SettingsIcon, ChevronRight, RotateCcw, ShieldCheck,
@@ -193,7 +194,7 @@ export default function AdminBusinessSettings() {
     { title: 'Brand and company', rows: [
       { key: 'logo', icon: Image, label: 'Site logo and icon', hint: settings.brandName },
       { key: 'company', icon: Info, label: 'Company info', hint: settings.companyEmail || 'Address, phone, email, page title' },
-      { key: 'color', icon: Palette, label: 'Site color', hint: 'Accent colour of the whole site' }
+      { key: 'color', icon: Palette, label: 'Colour scheme', hint: '40+ palettes or build your own' }
     ] },
     { title: 'Money', rows: [
       { key: 'currency', icon: DollarSign, label: 'Currency setup', hint: `Default equivalent: ${settings.currencyCode || 'USD'}` },
@@ -832,19 +833,9 @@ export default function AdminBusinessSettings() {
         <ModalSaveButton onClick={() => { updateSettings({ aboutUsHtml: aboutHtml }); flashAbout() }} saved={aboutSaved} />
       </Modal>
 
-      {/* ---------- Site color ---------- */}
-      <Modal open={openModal === 'color'} onClose={() => setOpenModal(null)} title="Primary color" description="Drag or pick a color to customize your accent throughout the platform.">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <input type="color" value={customColor} onChange={(e) => setCustomColor(e.target.value)} style={{ width: 52, height: 40, border: '1px solid var(--border)', borderRadius: 8, background: 'none', cursor: 'pointer' }} />
-          <button className="tx-btn deposit" style={{ padding: '8px 14px', fontSize: 13, flex: 'none' }} onClick={() => updateSettings({ customPrimaryColor: customColor })}>
-            Apply
-          </button>
-          {settings.customPrimaryColor && (
-            <button className="tx-btn withdraw" style={{ padding: '8px 14px', fontSize: 13, flex: 'none' }} onClick={() => updateSettings({ customPrimaryColor: null })}>
-              Revert
-            </button>
-          )}
-        </div>
+      {/* ---------- Site colour scheme ---------- */}
+      <Modal wide open={openModal === 'color'} onClose={() => setOpenModal(null)} title="Colour scheme" description="Choose how the whole site looks. Preview first, then apply.">
+        <ColorSchemeEditor onDone={() => setOpenModal(null)} />
       </Modal>
 
       {/* ---------- Other setup ---------- */}
@@ -885,6 +876,7 @@ export default function AdminBusinessSettings() {
         {settings.kycEnabled && (
           <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid var(--border)' }}>
             <div style={{ ...labelStyle, marginBottom: 8 }}>Accepted document types</div>
+            <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 8px' }}>Country-specific documents (for example a US Tax ID or Ghana Card) are added automatically for clients in those countries.</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="stagger-in">
               {[{ id: 'passport', label: 'Passport' }, { id: 'id', label: 'National ID' }].map((doc) => (
                 <div key={doc.id} className="entity-card" style={{ padding: '9px 14px' }}>

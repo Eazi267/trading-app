@@ -37,6 +37,17 @@ router.put('/', requireAuth, requirePermission('manageSettings'), async (req, re
     updates.idPrefix = letters
   }
 
+  // Site colour scheme: three small choices from which the whole palette is built. Anything that is not
+  // exactly that shape is refused, so a bad value can never break the look of the site for every visitor.
+  if ('colorScheme' in updates && updates.colorScheme !== null) {
+    const c = updates.colorScheme
+    const ok = c && typeof c === 'object' && /^#[0-9a-fA-F]{6}$/.test(c.accent || '') &&
+      ['neutral', 'warm', 'cool', 'match'].includes(c.tint) && ['soft', 'normal', 'vivid'].includes(c.vivid) &&
+      typeof c.enforced === 'boolean' && (c.forceMode === null || c.forceMode === undefined || ['light', 'dark'].includes(c.forceMode))
+    if (!ok) return res.status(400).json({ error: 'That colour scheme is not valid.' })
+    updates.colorScheme = { name: String(c.name || 'Custom').slice(0, 40), accent: c.accent.toLowerCase(), tint: c.tint, vivid: c.vivid, enforced: c.enforced, forceMode: c.forceMode || null }
+  }
+
   // The signup bonus pays real money to every new client, so its two
   // settings are checked: a true/false switch and a sane amount.
   if ('signupBonusEnabled' in updates && typeof updates.signupBonusEnabled !== 'boolean') {

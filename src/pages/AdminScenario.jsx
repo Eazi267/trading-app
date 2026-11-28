@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FastForward, Activity, Bitcoin, Coins, Landmark, Gem, RotateCcw, Zap, Clock, TrendingUp } from 'lucide-react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -85,6 +86,7 @@ export default function AdminScenario() {
   const [draft, setDraft] = useState({ mode: 'neutral', strength: 1, volatility: 1, speed: 1 })
   const [fastForwardHours, setFastForwardHours] = useState({})
   const [bulkHours, setBulkHours] = useState('')
+  const [ptab, setPtab] = useState('control') // phone section
   const [showBulkInput, setShowBulkInput] = useState(false)
 
   function updateDraft(overrides) {
@@ -149,6 +151,9 @@ export default function AdminScenario() {
         <div className="dz-muted">Applies to ONE symbol within ONE session at a time. A session can run several scenarios at once, since each symbol's synthetic price ticks independently. Nothing here sets a balance or payout directly.</div>
       </header>
 
+      <PhoneTabs label="Scenario sections" value={ptab} onChange={setPtab} options={[{ id: 'control', label: 'Control' }, { id: 'sessions', label: 'All sessions', count: activeSessions.length }]} />
+
+      <div className={'pk-sec' + (ptab === 'control' ? ' on' : '')}>
       {liveScenarios.length > 0 && (
         <div className="dz-card">
           <div className="dz-card-head"><h3><Activity size={15} className="st-ico" />Live right now ({liveScenarios.length})</h3></div>
@@ -176,7 +181,7 @@ export default function AdminScenario() {
         </div>
       )}
 
-      <div className="dz-card">
+      <div className="dz-card sc-session-card">
         <div className="dz-card-head"><h3>Session to control</h3></div>
         {activeSessions.length === 0 ? (
           <div className="dz-empty">No active sessions right now.</div>
@@ -210,7 +215,7 @@ export default function AdminScenario() {
             })}
           </div>
 
-          <div className="ad-kpis ad-kpis-3">
+          <div className="ad-kpis ad-kpis-3 sc-kpis">
             <div className="ad-kpi">
               <span className="ad-kpi-ico"><Zap size={18} /></span>
               <span className="ad-kpi-label">{selectedSymbol} state on this session</span>
@@ -276,7 +281,9 @@ export default function AdminScenario() {
         </>
       )}
 
-      <div className="dz-card">
+      </div>
+
+      <div className={'dz-card pk-sec' + (ptab === 'sessions' ? ' on' : '')}>
         <div className="dz-card-head">
           <h3>All active sessions ({activeSessions.length})</h3>
           {activeSessions.length > 0 && (

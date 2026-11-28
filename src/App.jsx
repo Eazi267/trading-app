@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuditProvider } from './context/AuditContext.jsx'
 import { EmailProvider } from './context/EmailContext.jsx'
@@ -12,37 +14,38 @@ import Signup from './pages/Signup.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 import Home from './pages/Home.jsx'
-import AboutUs from './pages/AboutUs.jsx'
-import PrivacyPolicy from './pages/PrivacyPolicy.jsx'
-import Help from './pages/Help.jsx'
-import Dashboard from './pages/Dashboard.jsx'
-import Markets from './pages/Markets.jsx'
-import Analytics from './pages/Analytics.jsx'
-import Balance from './pages/Balance.jsx'
-import Sessions from './pages/Sessions.jsx'
-import Transactions from './pages/Transactions.jsx'
-import Referral from './pages/Referral.jsx'
-import Settings from './pages/Settings.jsx'
-import KycVerification from './pages/KycVerification.jsx'
-import Support from './pages/Support.jsx'
-import AdminUsers from './pages/AdminUsers.jsx'
-import AdminAccounts from './pages/AdminAccounts.jsx'
-import AdminUserDetail from './pages/AdminUserDetail.jsx'
-import AdminScenario from './pages/AdminScenario.jsx'
-import AdminTrading from './pages/AdminTrading.jsx'
-import AdminReferralCampaigns from './pages/AdminReferralCampaigns.jsx'
-import AdminGenerateClients from './pages/AdminGenerateClients.jsx'
-import AdminBroadcast from './pages/AdminBroadcast.jsx'
-import AdminBusinessSettings from './pages/AdminBusinessSettings.jsx'
-import AdminAuditLog from './pages/AdminAuditLog.jsx'
-import AdminEmailOutbox from './pages/AdminEmailOutbox.jsx'
-import AdminSupportInbox from './pages/AdminSupportInbox.jsx'
-import Terms from './pages/Terms.jsx'
-import CookiePolicy from './pages/CookiePolicy.jsx'
+const AboutUs = lazy(() => import('./pages/AboutUs.jsx'))
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy.jsx'))
+const Help = lazy(() => import('./pages/Help.jsx'))
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const Markets = lazy(() => import('./pages/Markets.jsx'))
+const Analytics = lazy(() => import('./pages/Analytics.jsx'))
+const Balance = lazy(() => import('./pages/Balance.jsx'))
+const Sessions = lazy(() => import('./pages/Sessions.jsx'))
+const Transactions = lazy(() => import('./pages/Transactions.jsx'))
+const Referral = lazy(() => import('./pages/Referral.jsx'))
+const Settings = lazy(() => import('./pages/Settings.jsx'))
+const KycVerification = lazy(() => import('./pages/KycVerification.jsx'))
+const Support = lazy(() => import('./pages/Support.jsx'))
+const AdminUsers = lazy(() => import('./pages/AdminUsers.jsx'))
+const AdminAccounts = lazy(() => import('./pages/AdminAccounts.jsx'))
+const AdminUserDetail = lazy(() => import('./pages/AdminUserDetail.jsx'))
+const AdminScenario = lazy(() => import('./pages/AdminScenario.jsx'))
+const AdminTrading = lazy(() => import('./pages/AdminTrading.jsx'))
+const AdminReferralCampaigns = lazy(() => import('./pages/AdminReferralCampaigns.jsx'))
+const AdminReferralNetwork = lazy(() => import('./pages/AdminReferralNetwork.jsx'))
+const AdminGenerateClients = lazy(() => import('./pages/AdminGenerateClients.jsx'))
+const AdminBroadcast = lazy(() => import('./pages/AdminBroadcast.jsx'))
+const AdminBusinessSettings = lazy(() => import('./pages/AdminBusinessSettings.jsx'))
+const AdminAuditLog = lazy(() => import('./pages/AdminAuditLog.jsx'))
+const AdminEmailOutbox = lazy(() => import('./pages/AdminEmailOutbox.jsx'))
+const AdminSupportInbox = lazy(() => import('./pages/AdminSupportInbox.jsx'))
+const Terms = lazy(() => import('./pages/Terms.jsx'))
+const CookiePolicy = lazy(() => import('./pages/CookiePolicy.jsx'))
 import CookieConsent from './components/CookieConsent.jsx'
 import OtpHost from './components/OtpHost.jsx'
-import Notifications from './pages/Notifications.jsx'
-import TransactionHistory from './pages/TransactionHistory.jsx'
+const Notifications = lazy(() => import('./pages/Notifications.jsx'))
+const TransactionHistory = lazy(() => import('./pages/TransactionHistory.jsx'))
 
 export default function App() {
   return (
@@ -56,6 +59,8 @@ export default function App() {
         <BrowserRouter>
           <OtpHost />
           <CookieConsent />
+          <ErrorBoundary>
+          <Suspense fallback={<div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>Loading…</div>}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
@@ -84,6 +89,7 @@ export default function App() {
             <Route path="/admin/accounts" element={<ProtectedRoute requireRole="admin" requirePermission="manageAdmins"><AdminAccounts /></ProtectedRoute>} />
             <Route path="/admin/scenario" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminScenario /></ProtectedRoute>} />
             <Route path="/admin/trading" element={<ProtectedRoute requireRole="admin" requirePermission="trade"><AdminTrading /></ProtectedRoute>} />
+            <Route path="/admin/referral-network" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminReferralNetwork /></ProtectedRoute>} />
             <Route path="/admin/referral-campaigns" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminReferralCampaigns /></ProtectedRoute>} />
             <Route path="/admin/generate-clients" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminGenerateClients /></ProtectedRoute>} />
             <Route path="/admin/broadcast" element={<ProtectedRoute requireRole="admin" requirePermission="support"><AdminBroadcast /></ProtectedRoute>} />
@@ -93,6 +99,8 @@ export default function App() {
             <Route path="/admin/support" element={<ProtectedRoute requireRole="admin" requirePermission="support"><AdminSupportInbox /></ProtectedRoute>} />
             <Route path="/support" element={<ProtectedRoute><Support /></ProtectedRoute>} />
           </Routes>
+          </Suspense>
+          </ErrorBoundary>
         </BrowserRouter>
         </AppProvider>
         </SupportProvider>

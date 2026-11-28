@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import TransactionDetailModal from '../components/TransactionDetailModal.jsx'
@@ -47,6 +48,9 @@ export default function TransactionHistory() {
   const { currentUser } = useAuth()
   const fullHistory = getFullTransactionHistory(transactions, currentUser.id)
   const [viewingTx, setViewingTx] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const txParam = params.get('tx')
+  const deepTx = txParam ? transactions.find((t) => String(t.id) === txParam) : null
   const [filter, setFilter] = useState('all')
 
   const active = FILTERS.find((f) => f.id === filter)
@@ -135,7 +139,7 @@ export default function TransactionHistory() {
           </div>
         )}
       </div>
-      <TransactionDetailModal transaction={viewingTx} isAdmin={false} onClose={() => setViewingTx(null)} />
+      <TransactionDetailModal transaction={viewingTx || deepTx} isAdmin={false} onClose={() => { setViewingTx(null); if (txParam) setParams({}, { replace: true }) }} />
     </Layout>
   )
 }

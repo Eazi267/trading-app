@@ -5,7 +5,7 @@ import Layout from '../components/Layout.jsx'
 import CandlestickChart from '../components/CandlestickChart.jsx'
 import { useApp, REAL_SYMBOLS } from '../context/AppContext.jsx'
 import { useFavoriteMarkets } from '../hooks/useFavorites.js'
-import { dedupeSeriesForSymbol, bucketToCandles, tightDomain } from '../utils/priceCharts.js'
+import { dedupeSeriesForSymbol, bucketByTime, lineByTime, formatClock, niceTicks, CANDLE_INTERVALS, tightDomain } from '../utils/priceCharts.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: n > 100 ? 2 : 4 })
@@ -15,12 +15,6 @@ function formatAxisPrice(n) {
   return n.toLocaleString(undefined, { maximumFractionDigits: n > 100 ? 2 : 4 })
 }
 
-const BUCKET_OPTIONS = [
-  { label: 'Fine', size: 2 },
-  { label: 'Normal', size: 4 },
-  { label: 'Chunky', size: 8 }
-]
-
 const SRC_LABEL = { live: 'Live', delayed: 'Delayed', simulated: 'Simulated' }
 
 export default function Markets() {
@@ -28,7 +22,8 @@ export default function Markets() {
   const symbols = Object.keys(prices)
   const [selectedSymbol, setSelectedSymbol] = useState(symbols[0])
   const [view, setView] = useState('line')
-  const [bucketSize, setBucketSize] = useState(5)
+  const [intervalIdx, setIntervalIdx] = useState(0)
+  const interval = CANDLE_INTERVALS[intervalIdx]
   const [listFilter, setListFilter] = useState('all')
   const { favs, toggle: toggleFav } = useFavoriteMarkets()
   const sourceOf = (sym) => priceSources?.[sym] || (REAL_SYMBOLS.includes(sym) ? 'live' : 'simulated')
@@ -40,8 +35,11 @@ export default function Markets() {
   const firstInHistory = dedupedSeries[0]?.[selectedSymbol]
   const changePercent = firstInHistory ? ((price - firstInHistory) / firstInHistory) * 100 : 0
 
-  const candles = bucketToCandles(dedupedSeries, selectedSymbol, bucketSize)
-  const lineValues = dedupedSeries.map((p) => p[selectedSymbol]).filter((v) => v != null)
+  const candles = bucketByTime(history, selectedSymbol, interval.ms)
+  // the line follows every recorded price (one point per feed update), like an exchange tick chart
+  const LINE_STEP_MS = 3000
+  const linePoints = lineByTime(history, selectedSymbol, LINE_STEP_MS)
+  const lineValues = linePoints.map((p) => p.value)
 
   // One row per market for the list: price + the same "session view" change.
   const allRows = symbols.map((sym) => {
@@ -86,12 +84,20 @@ export default function Markets() {
             <strong className="mono">{formatMoney(low)} – {formatMoney(high)}</strong>
           </div>
 
+          {view === 'candles' && <div className="pg-quick" style={{ margin: '10px 0' }}>
+            {CANDLE_INTERVALS.map((opt, i) => (
+              <button key={opt.ms} type="button" className={intervalIdx === i ? 'on' : ''} style={intervalIdx === i ? { borderColor: 'var(--accent)', color: 'var(--accent-bright)', background: 'var(--accent-bg)' } : undefined} onClick={() => setIntervalIdx(i)}>
+                {opt.label}
+              </button>
+            ))}
+          </div>}
+
           {view === 'line' && new Set(lineValues).size <= 1 ? (
             <div className="dz-empty" style={{ minHeight: 160, display: 'grid', placeItems: 'center' }}>No price movement recorded yet for {selectedSymbol}. The chart fills in as the price changes.</div>
           ) : view === 'line' ? (
             <div className="dz-chart" style={{ minHeight: 320 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dedupedSeries} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
+                <AreaChart data={linePoints} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
                   <defs>
                     <linearGradient id="marketsFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--accent-bright)" stopOpacity={0.35} />
@@ -99,24 +105,17 @@ export default function Markets() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="2 5" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="time" tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} minTickGap={50} axisLine={false} tickLine={false} />
-                  <YAxis domain={tightDomain(lineValues)} orientation="right" tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} tickFormatter={formatAxisPrice} axisLine={false} tickLine={false} width={64} />
-                  <Tooltip contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10 }} formatter={(v) => formatMoney(v)} />
+                  <XAxis dataKey="ts" tickFormatter={(t) => formatClock(t, LINE_STEP_MS)} tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} minTickGap={50} axisLine={false} tickLine={false} />
+                  <YAxis domain={tightDomain(lineValues)} ticks={niceTicks(...tightDomain(lineValues), 5)} orientation="right" tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} tickFormatter={formatAxisPrice} axisLine={false} tickLine={false} width={64} />
+                  <Tooltip labelFormatter={(t) => formatClock(t, LINE_STEP_MS)} contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10 }} formatter={(v) => formatMoney(v)} />
                   <ReferenceLine y={price} stroke="var(--accent-bright)" strokeDasharray="4 3" />
-                  <Area type="monotone" dataKey={selectedSymbol} stroke="var(--accent-bright)" fill="url(#marketsFill)" strokeWidth={2.2} dot={false} />
+                  <Area type="linear" dataKey="value" stroke="var(--accent-bright)" fill="url(#marketsFill)" strokeWidth={1.6} dot={false} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           ) : (
             <>
-              <div className="pg-quick" style={{ margin: '10px 0' }}>
-                {BUCKET_OPTIONS.map((opt) => (
-                  <button key={opt.size} type="button" className={bucketSize === opt.size ? 'on' : ''} style={bucketSize === opt.size ? { borderColor: 'var(--accent)', color: 'var(--accent-bright)', background: 'var(--accent-bg)' } : undefined} onClick={() => setBucketSize(opt.size)}>
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <CandlestickChart candles={candles} />
+              <CandlestickChart candles={candles} intervalMs={interval.ms} />
             </>
           )}
         </div>
@@ -135,13 +134,14 @@ export default function Markets() {
                   <Star size={16} fill={r.fav ? 'currentColor' : 'none'} />
                 </button>
                 <button type="button" className={'mk-row' + (r.sym === selectedSymbol ? ' on' : '')} onClick={() => setSelectedSymbol(r.sym)} aria-pressed={r.sym === selectedSymbol}>
+                  <span className="mk-coin" aria-hidden="true">{r.sym.slice(0, 1)}</span>
                   <div className="mk-row-name">
                     <strong>{r.sym}</strong>
                     <span className={'dz-src ' + r.src}>{SRC_LABEL[r.src]}</span>
                   </div>
                   <div className="mk-row-price">
                     <span className="mono">{formatMoney(r.price)}</span>
-                    <span className={'mono ' + (r.change >= 0 ? 'pnl-up' : 'pnl-down')}>{r.change >= 0 ? '+' : ''}{r.change.toFixed(2)}%</span>
+                    <span className={'mk-pill ' + (r.change > 0 ? 'up' : r.change < 0 ? 'down' : 'flat')}>{r.change > 0 ? '+' : ''}{r.change.toFixed(2)}%</span>
                   </div>
                   <ChevronRight size={14} className="mk-row-arrow" />
                 </button>

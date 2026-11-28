@@ -10,6 +10,7 @@ import { publicUser } from '../utils/publicUser.js'
 import { grantSignupBonus } from '../utils/signupBonus.js'
 import { checkPassword } from '../utils/passwordPolicy.js'
 import { logAudit } from '../utils/auditLog.js'
+import { notifyAdmins } from '../utils/notifications.js'
 import { checkSecondFactor } from '../utils/secondFactor.js'
 import { sendVerificationCode, sendPasswordChangedNotice } from '../utils/accountEmails.js'
 import { setAuthCookie, clearAuthCookie, CSRF_HEADER, CSRF_VALUE } from '../utils/authCookie.js'
@@ -75,6 +76,7 @@ const signupLimiter = rateLimit({
 
 router.post('/signup', signupLimiter, async (req, res) => {
   const { name, email, password, country, referredBy } = req.body || {}
+  if (country != null && (typeof country !== 'string' || country.length > 60)) return res.status(400).json({ error: 'Enter a valid country name.' })
   if (!name?.trim() || !email?.trim() || !password) {
     return res.status(400).json({ error: 'Name, email, and password are required.' })
   }
@@ -97,6 +99,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
   )
   const user = rows[0]
   await grantSignupBonus(user)
+  notifyAdmins('support', 'admin_signup', 'New client signed up', `${user.name} just created an account.`, { userId: user.id })
   // Email them a verification code. Not awaited and failures ignored: a broken
   // mail provider must never stop someone signing up.
   sendVerificationCode(user).catch((err) => console.error('verification email failed:', err.message))

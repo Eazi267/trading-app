@@ -14,7 +14,15 @@ import { X } from 'lucide-react'
 // it rendered anchored inline in the page rather than centered over
 // the whole screen. The portal sidesteps the whole problem by
 // leaving that DOM subtree entirely.
-export default function Modal({ open, onClose, title, description, children }) {
+export default function Modal({ open, onClose, title, description, children, wide = false }) {
+  // The page behind a dialog must not scroll while it is open.
+  useEffect(() => {
+    if (!open) return undefined
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [open])
+
   // Escape closes the dialog, like any native one.
   useEffect(() => {
     if (!open) return undefined
@@ -43,7 +51,7 @@ export default function Modal({ open, onClose, title, description, children }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18,
-          width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto',
+          width: '100%', maxWidth: wide ? 960 : 480, maxHeight: wide ? '92vh' : '85vh', overflowY: 'auto', overscrollBehavior: 'contain',
           boxShadow: 'var(--shadow-lg)'
         }}
       >

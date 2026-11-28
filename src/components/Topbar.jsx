@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link, NavLink } from 'react-router-dom'
 import { Bell, Moon, Sun, Wifi, WifiOff, User, LogOut, ChevronRight, Home, Menu, Palette } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { useSettings } from '../context/SettingsContext.jsx'
+import { cleanScheme } from '../config/palettes.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
-import { getNotificationMeta } from '../config/notificationTypes.js'
+import { getNotificationMeta, notificationTarget } from '../config/notificationTypes.js'
 import { useNavModel } from './navModel.jsx'
 
 function timeAgo(iso) {
@@ -19,6 +21,10 @@ function timeAgo(iso) {
 
 export default function Topbar({ pageTitle, onMenuClick }) {
   const { theme, setTheme, priceFeedStatus, priceSources } = useApp()
+  const { settings: siteSettings } = useSettings()
+  const siteScheme = cleanScheme(siteSettings.colorScheme)
+  const modeLocked = Boolean(siteScheme?.enforced && siteScheme.forceMode) // admin forces light or dark
+  const appearanceLocked = Boolean(siteScheme?.enforced) && modeLocked // nothing left to personalise
   const allLive = Object.values(priceSources || {}).every((s) => s === 'live')
   const { currentUser, logout } = useAuth()
   const { getNotificationsForUser, getUnreadCount, markAsRead, markAllAsRead } = useNotifications()
@@ -96,7 +102,7 @@ export default function Topbar({ pageTitle, onMenuClick }) {
                   recentNotifications.map((n) => {
                     const { icon: Icon, colorVar } = getNotificationMeta(n.type)
                     return (
-                      <div className="dropdown-item" key={n.id} onClick={() => markAsRead(n.id)} style={{ cursor: 'pointer' }}>
+                      <div className="dropdown-item" key={n.id} onClick={() => { markAsRead(n.id); setNotifOpen(false); navigate(notificationTarget(n, currentUser?.role === 'admin') || '/notifications') }} style={{ cursor: 'pointer' }}>
                         <span className="dropdown-item-icon" style={{ color: colorVar }}><Icon size={14} /></span>
                         <span>
                           <strong style={{ display: 'block', fontSize: 12.5 }}>{n.title}</strong>
@@ -113,9 +119,11 @@ export default function Topbar({ pageTitle, onMenuClick }) {
             )}
           </div>
 
-          <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
+          {!modeLocked && (
+            <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Switch light or dark">
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          )}
 
           <div className="avatar-wrap" ref={avatarRef}>
             <div
@@ -129,7 +137,7 @@ export default function Topbar({ pageTitle, onMenuClick }) {
               <div className="dropdown-panel dropdown-panel-right">
                 <Link className="dropdown-link" to="/settings" onClick={() => setAvatarOpen(false)}><User size={14} /> Profile</Link>
                 {/* On phones the floating settings button is hidden (it covered buttons); appearance lives here. */}
-                <button className="dropdown-link dropdown-phone-only" onClick={() => { setAvatarOpen(false); window.dispatchEvent(new CustomEvent('pulse:open-configurator')) }}><Palette size={14} /> Appearance</button>
+                {!appearanceLocked && <button className="dropdown-link dropdown-phone-only" onClick={() => { setAvatarOpen(false); window.dispatchEvent(new CustomEvent('pulse:open-configurator')) }}><Palette size={14} /> Appearance</button>}
                 <div className="dropdown-divider" />
                 <button className="dropdown-link" onClick={handleLogout}><LogOut size={14} /> Log out</button>
               </div>

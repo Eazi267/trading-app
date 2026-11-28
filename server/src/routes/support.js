@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
-import { notify } from '../utils/notifications.js'
+import { notify, notifyAdmins } from '../utils/notifications.js'
 
 const router = Router()
 
@@ -90,6 +90,7 @@ router.post('/cases', requireAuth, async (req, res) => {
     [newCase.id, req.user.id, req.user.name, text]
   )
 
+  notifyAdmins('support', 'admin_support', `New support case from ${req.user.name}`, newCase.subject, { caseId: newCase.id, userId: req.user.id })
   res.status(201).json({ case: publicCase(newCase), message: publicMessage(msgRows[0]) })
 })
 
@@ -161,6 +162,9 @@ router.post('/cases/:id/messages', requireAuth, async (req, res) => {
     [isAdminSender, supportCase.id]
   )
 
+  if (!isAdminSender) {
+    notifyAdmins('support', 'admin_support', `${req.user.name} replied on a support case`, text.length > 100 ? text.slice(0, 100) + '…' : text, { caseId: supportCase.id, userId: req.user.id })
+  }
   if (isAdminSender) {
     await notify(
       supportCase.user_id,

@@ -14,6 +14,7 @@ import {
   getAssetAllocation, getTradingActivity
 } from '../utils/analytics.js'
 import AdminAnalyticsView from './AdminAnalyticsView.jsx'
+import PhoneAnalytics from '../components/PhoneAnalytics.jsx'
 import { buildPerformanceSeries } from '../components/PortfolioPerformance.jsx'
 
 function formatMoney(n) {
@@ -64,6 +65,11 @@ export default function Analytics() {
 
   return (
     <Layout pageTitle="Analytics">
+      {!loading && _dataReady && (
+        <PhoneAnalytics profit={profit} roi={roi} trade={trade} growth={growth} allocation={allocation} activity={activity} activityDays={activityDays} setActivityDays={setActivityDays} />
+      )}
+      {(loading || !_dataReady) && <div className="pa"><div className="skeleton" style={{ height: 220 }} /></div>}
+      <div className="an-desktop">
       <header className="dz-head">
         <h1 className="dz-title">Analytics</h1>
         <div className="dz-muted" style={{ maxWidth: 720 }}>
@@ -207,6 +213,7 @@ export default function Analytics() {
             <Bar dataKey="count" fill="var(--accent-bright)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+      </div>
       </div>
     </Layout>
   )

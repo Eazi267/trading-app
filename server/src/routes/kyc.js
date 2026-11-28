@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
+import { notifyAdmins } from '../utils/notifications.js'
 import { publicUser } from '../utils/publicUser.js'
 import { hasPermission } from '../config/adminTiers.js'
 import { parseDataUrl, saveKycFile, deleteKycFile, loadKycDataUrl } from '../utils/kycFiles.js'
@@ -14,6 +15,7 @@ const router = Router()
 // history of a rejected image is kept once replaced.
 router.post('/', requireAuth, async (req, res) => {
   const { documentType, frontImageDataUrl, backImageDataUrl } = req.body || {}
+  if (typeof documentType !== 'string' || !/^[a-z_]{2,30}$/.test(documentType)) return res.status(400).json({ error: 'Unknown document type.' })
   if (!documentType || !frontImageDataUrl) return res.status(400).json({ error: 'Document type and front image are required.' })
   const front = parseDataUrl(frontImageDataUrl)
   if (front.error) return res.status(400).json({ error: front.error })
@@ -40,6 +42,7 @@ router.post('/', requireAuth, async (req, res) => {
     else await deleteKycFile(client, req.user.id, 'back')
     ;({ rows } = await client.query('UPDATE users SET kyc = $1 WHERE id = $2 RETURNING *', [JSON.stringify(kyc), req.user.id]))
     await client.query('COMMIT')
+    notifyAdmins('finance', 'admin_kyc', 'Verification to review', `${req.user.name} submitted documents for review.`, { userId: req.user.id })
   } catch (err) {
     await client.query('ROLLBACK')
     throw err
@@ -107,6 +110,7 @@ router.post('/enhanced', requireAuth, async (req, res) => {
     await saveKycFile(client, req.user.id, 'enhanced', file)
     ;({ rows } = await client.query('UPDATE users SET kyc_enhanced = $1 WHERE id = $2 RETURNING *', [JSON.stringify(kycEnhanced), req.user.id]))
     await client.query('COMMIT')
+    notifyAdmins('finance', 'admin_kyc', 'Verification to review', `${req.user.name} submitted documents for review.`, { userId: req.user.id })
   } catch (err) {
     await client.query('ROLLBACK')
     throw err

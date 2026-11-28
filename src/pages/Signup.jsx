@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { CountryField } from '../components/CountryPhoneFields.jsx'
+import { useState, useEffect, useRef } from 'react'
+import { apiRequest } from '../api/client.js'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Mail, User, Gift, ArrowRight, ShieldCheck, TrendingUp, Globe2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -19,6 +21,17 @@ export default function Signup() {
   const guessedCountry = guessCountryFromTimezone()
   const [country, setCountry] = useState(guessedCountry || COUNTRIES[0])
   const [countryWasGuessed, setCountryWasGuessed] = useState(!!guessedCountry)
+  // Better guess: the server reads the visitor's country from the CDN header
+  // (no IP stored, no third party). Only applied if the person hasn't chosen
+  // a country themselves in the meantime.
+  const userPicked = useRef(false)
+  useEffect(() => {
+    let alive = true
+    apiRequest('/api/geo').then((r) => {
+      if (alive && !userPicked.current && r?.country) { setCountry(r.country); setCountryWasGuessed(true) }
+    })
+    return () => { alive = false }
+  }, [])
   const [referralCodeUsed, setReferralCodeUsed] = useState(searchParams.get('ref') || '')
   const [error, setError] = useState('')
   const { signup } = useAuth()
@@ -28,7 +41,8 @@ export default function Signup() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    const result = await signup({ name, email, password, referralCodeUsed, country })
+    if (!country.trim()) return setError('Enter your country name.')
+    const result = await signup({ name, email, password, referralCodeUsed, country: country.trim() })
     if (result.error) setError(result.error)
     else navigate('/dashboard')
   }
@@ -80,15 +94,10 @@ export default function Signup() {
           />
 
           <label>Country</label>
-          <div className="field-input-wrap">
-            <Globe2 size={16} />
-            <select value={country} onChange={(e) => { setCountry(e.target.value); setCountryWasGuessed(false) }}>
-              {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
+          <CountryField value={country} onChange={(v) => { userPicked.current = true; setCountry(v); setCountryWasGuessed(false) }} className="" wrapClass="field-input-wrap" icon={<Globe2 size={16} />} />
           {countryWasGuessed && (
             <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '-10px 0 16px' }}>
-              Detected from your device's timezone — change it if this isn't right.
+              We guessed this from your location — change it if it isn't right.
             </p>
           )}
 

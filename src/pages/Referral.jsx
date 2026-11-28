@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
+import CopyButton from '../components/CopyButton.jsx'
 import { Copy, Check, Gift, Users } from 'lucide-react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useApp } from '../context/AppContext.jsx'
@@ -21,6 +23,7 @@ export default function Referral() {
   // getReferrals is a real network call now, not a synchronous local
   // filter — fetched once on mount (and whenever the user changes)
   // rather than called during render.
+  const [ptab, setPtab] = useState('people') // phone section
   const [referrals, setReferrals] = useState([])
   useEffect(() => {
     let cancelled = false
@@ -72,7 +75,7 @@ export default function Referral() {
         <div className="dz-main">
           <div className="dz-card">
             <div className="dz-card-head"><h3>Your referral code</h3></div>
-            <div className="rf-code mono">{currentUser.referralCode}</div>
+            <div className="rf-code mono">{currentUser.referralCode} <CopyButton value={currentUser.referralCode} label="Copy referral code" size={16} /></div>
             <span className="pg-label">Shareable link</span>
             <div className="rf-link">
               <input className="pg-field" readOnly value={referralLink} onFocus={(e) => e.target.select()} />
@@ -82,7 +85,8 @@ export default function Referral() {
             </div>
           </div>
 
-          <div className="dz-card">
+          <PhoneTabs label="Referral sections" value={ptab} onChange={setPtab} options={[{ id: 'people', label: 'Referrals', count: referrals.length }, { id: 'bonuses', label: 'Bonuses', count: earnedBonuses.length }, { id: 'how', label: 'How it works' }]} />
+          <div className={'dz-card pk-sec' + (ptab === 'people' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Users size={15} className="st-ico" />Your referrals ({referrals.length})</h3></div>
             {referrals.length === 0 ? (
               <div className="dz-empty">No one has signed up with your code yet.</div>
@@ -104,7 +108,7 @@ export default function Referral() {
         </div>
 
         <aside className="dz-side">
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'how' ? ' on' : '')}>
             <div className="dz-card-head"><h3>How it works</h3></div>
             <ol className="pg-steps">
               <li><b>1</b><span>Send your link or code to a friend.</span></li>
@@ -113,7 +117,7 @@ export default function Referral() {
             </ol>
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card pk-sec' + (ptab === 'bonuses' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Gift size={15} className="st-ico" />Bonuses earned ({earnedBonuses.length})</h3></div>
             {earnedBonuses.length === 0 ? (
               <div className="dz-empty">No referral bonuses yet.</div>

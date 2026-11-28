@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
+import { hasPermission } from '../config/adminTiers.js'
 import { logAudit } from '../utils/auditLog.js'
 import { feeOwedAmount } from '../utils/fees.js'
-import { notify } from '../utils/notifications.js'
+import { notify, notifyAdmins } from '../utils/notifications.js'
 import { autoTransactionEmail } from '../utils/clientEmails.js'
 import { getActiveReferralCampaign, isFirstApprovedDeposit } from '../utils/referrals.js'
 import { getAvailableBalance } from '../utils/balance.js'
@@ -49,11 +50,12 @@ function publicTx(row) {
     status: row.status,
     note: row.note,
     clientConfirmed: row.client_confirmed,
-    clientProofEvidence: row.client_proof_evidence,
+    // Screenshots are large — lists only carry counts. Full images come from GET /:id/evidence.
+    clientProofCount: Array.isArray(row.client_proof_evidence) ? row.client_proof_evidence.length : 0,
     clientConfirmedAt: row.client_confirmed_at,
     reviewedAt: row.reviewed_at,
     requestedAmount: row.requested_amount != null ? Number(row.requested_amount) : null,
-    correctionEvidence: row.correction_evidence,
+    correctionCount: Array.isArray(row.correction_evidence) ? row.correction_evidence.length : 0,
     correctionNote: row.correction_note,
     correctedAt: row.corrected_at,
     appealed: row.appealed,
@@ -143,6 +145,7 @@ router.post('/', requireAuth, requireOtp((req) => (req.body?.type === 'withdrawa
     await db.query('COMMIT')
     res.status(201).json({ transaction: publicTx(rows[0]) })
     autoTransactionEmail(rows[0], 'received')
+    notifyAdmins('finance', 'admin_request', `New ${type} request`, `${req.user.name} requested a ${type} of $${numAmount.toFixed(2)}.`, { transactionId: rows[0].id, userId: req.user.id })
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
     throw err
@@ -209,6 +212,19 @@ router.post('/:id/proof', requireAuth, async (req, res) => {
     details: { transactionId: tx.id, type: tx.type, screenshotCount: screenshots.length }
   })
   res.json({ transaction: publicTx(updated[0]) })
+})
+
+// Screenshots for ONE transaction, loaded only when someone opens it.
+// Owner, or staff with the finance permission.
+router.get('/:id/evidence', requireAuth, async (req, res) => {
+  const { rows } = await pool.query('SELECT user_id, client_proof_evidence, correction_evidence FROM transactions WHERE id = $1', [req.params.id])
+  const tx = rows[0]
+  if (!tx) return res.status(404).json({ error: 'Transaction not found.' })
+  if (tx.user_id !== req.user.id && !(req.user.role === 'admin' && hasPermission(req.user, 'finance'))) {
+    return res.status(403).json({ error: 'Not authorized.' })
+  }
+  res.set('Cache-Control', 'private, max-age=300')
+  res.json({ proof: tx.client_proof_evidence || [], correction: tx.correction_evidence || [] })
 })
 
 // Admin: pending queue, joined with the client's name/uid so the
@@ -518,6 +534,62 @@ router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (re
   } finally {
     db.release()
   }
+})
+
+// Client DISPUTE: "something is wrong with this transaction". Works on any of the client's
+// own deposit/withdrawal/etc. records, whatever its status (for example a deposit that was
+// rejected by mistake, or a payment that was sent but never credited). It opens a normal
+// support case linked to the transaction, so support sees the reference, amount and status
+// without asking. One open dispute per transaction: a second tap returns the existing case.
+const DISPUTE_REASONS = {
+  not_credited: 'The funds were sent but not credited',
+  wrong_amount: 'The amount is wrong',
+  rejected_wrongly: 'It was rejected but should not have been',
+  delayed: 'It is taking too long',
+  not_mine: 'I do not recognise this transaction',
+  other: 'Something else'
+}
+router.post('/:id/dispute', requireAuth, async (req, res) => {
+  const { reason, note } = req.body || {}
+  if (!Object.keys(DISPUTE_REASONS).includes(reason)) return res.status(400).json({ error: 'Choose what is wrong with this transaction.' })
+  const trimmedNote = String(note || '').trim().slice(0, 2000)
+  if (reason === 'other' && !trimmedNote) return res.status(400).json({ error: 'Please describe the problem.' })
+
+  const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [req.params.id])
+  const tx = rows[0]
+  if (!tx || tx.user_id !== req.user.id) return res.status(404).json({ error: 'Transaction not found.' })
+
+  const { rows: open } = await pool.query(
+    "SELECT id FROM support_cases WHERE related_transaction_id = $1 AND user_id = $2 AND subject LIKE 'Dispute%' AND status <> 'resolved' LIMIT 1",
+    [tx.id, req.user.id]
+  )
+  if (open[0]) return res.status(409).json({ error: 'You already have an open dispute for this transaction.', caseId: open[0].id })
+
+  const label = tx.ref || `#${tx.id}`
+  const { rows: caseRows } = await pool.query(
+    `INSERT INTO support_cases (user_id, subject, category, related_transaction_id)
+     VALUES ($1, $2, 'appeal', $3) RETURNING *`,
+    [req.user.id, `Dispute — ${label}`, tx.id]
+  )
+  const newCase = caseRows[0]
+  const body = [
+    `Dispute on ${tx.type.replace(/_/g, ' ')} ${label}`,
+    `Amount: $${Number(tx.amount).toFixed(2)} · Status: ${tx.status}`,
+    `Problem: ${DISPUTE_REASONS[reason]}`,
+    trimmedNote ? `Details: ${trimmedNote}` : null
+  ].filter(Boolean).join('\n')
+  await pool.query(
+    `INSERT INTO support_messages (case_id, sender_id, sender_role, sender_name, body)
+     VALUES ($1, $2, 'client', $3, $4)`,
+    [newCase.id, req.user.id, req.user.name, body]
+  )
+
+  await logAudit({
+    action: 'transaction_disputed', actor: req.user, targetUserId: tx.user_id, targetUserName: req.user.name,
+    details: { transactionId: tx.id, ref: tx.ref, reason, caseId: newCase.id }
+  })
+  notifyAdmins('support', 'admin_support', `Dispute from ${req.user.name}`, `${label}: ${DISPUTE_REASONS[reason]}`, { caseId: newCase.id, userId: req.user.id, transactionId: tx.id })
+  res.status(201).json({ caseId: newCase.id })
 })
 
 // Client appeal on a corrected transaction. Now creates a real

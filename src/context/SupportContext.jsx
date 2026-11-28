@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { apiRequest } from '../api/client.js'
 import { useAuth } from './AuthContext.jsx'
+import { visibleInterval } from '../utils/visibleInterval.js'
 
 const SupportContext = createContext(null)
 
@@ -48,8 +49,7 @@ export function SupportProvider({ children }) {
     setCases([])
     if (!userId) return
     refreshCases()
-    const id = setInterval(refreshCases, 15000)
-    return () => clearInterval(id)
+    return visibleInterval(refreshCases, 15000)
   }, [userId, refreshCases])
 
   function getCase(caseId) {

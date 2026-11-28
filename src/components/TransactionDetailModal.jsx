@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Receipt, ShieldAlert, Send, Camera } from 'lucide-react'
+import { Receipt, ShieldAlert, Send, Camera, Flag } from 'lucide-react'
 import Modal from './Modal.jsx'
+import EvidenceImages, { forgetEvidence } from './EvidenceImages.jsx'
 import ScreenshotUploader from './ScreenshotUploader.jsx'
 import CopyButton from './CopyButton.jsx'
 import { useApp } from '../context/AppContext.jsx'
@@ -28,12 +29,18 @@ function formatType(type) {
 // apart from each other on exactly the question this feature is
 // about (data transparency).
 export default function TransactionDetailModal({ transaction, isAdmin, onClose }) {
-  const { appealTransaction, submitDepositProof, transactions, refreshTransactions } = useApp()
+  const { appealTransaction, disputeTransaction, submitDepositProof, transactions, refreshTransactions } = useApp()
   const { currentUser } = useAuth()
   const [appealNote, setAppealNote] = useState('')
   const [appealSent, setAppealSent] = useState(false)
   const [appealCaseId, setAppealCaseId] = useState(null)
   const [appealError, setAppealError] = useState('')
+  const [disputing, setDisputing] = useState(false)
+  const [disputeReason, setDisputeReason] = useState('')
+  const [disputeNote, setDisputeNote] = useState('')
+  const [disputeError, setDisputeError] = useState('')
+  const [disputeBusy, setDisputeBusy] = useState(false)
+  const [disputeCaseId, setDisputeCaseId] = useState(null)
   const [proofShots, setProofShots] = useState([])
   const [proofError, setProofError] = useState('')
   const [submittingProof, setSubmittingProof] = useState(false)
@@ -48,6 +55,15 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
   const isOwner = !isAdmin && currentUser?.id === t.userId
   const canAppeal = isOwner && wasCorrected && !t.appealed
   const canSubmitProof = isOwner && t.status === 'pending' && (t.type === 'deposit' || t.type === 'fee_payment') && !t.clientConfirmed
+
+  async function handleDispute() {
+    if (!disputeReason) return setDisputeError('Choose what is wrong first.')
+    setDisputeBusy(true); setDisputeError('')
+    const result = await disputeTransaction(t.id, disputeReason, disputeNote)
+    setDisputeBusy(false)
+    if (result.caseId) setDisputeCaseId(result.caseId) // sent now, or already open
+    if (result.error && !result.caseId) return setDisputeError(result.error)
+  }
 
   async function handleAppeal() {
     const result = await appealTransaction(t.id, appealNote)
@@ -75,6 +91,7 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
 
   async function handleSubmitProof() {
     const result = await submitDepositProof(t.id, proofShots)
+    forgetEvidence(t.id)
     if (result.error) return setProofError(result.error)
     setProofError('')
     setSubmittingProof(false)
@@ -113,7 +130,7 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
                 <span style={{ color: 'var(--text-muted)' }}>Method</span>
                 <span style={{ textAlign: 'right' }}>
                   {METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}
-                  {t.destinationAddress && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', wordBreak: 'break-all' }}>{t.destinationAddress}</div>}
+                  {t.destinationAddress && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', wordBreak: 'break-all', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 4 }}><span>{t.destinationAddress}</span><CopyButton value={t.destinationAddress} label="Copy address" size={12} /></div>}
                 </span>
               </div>
             )}
@@ -122,7 +139,7 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
                 <span style={{ color: 'var(--text-muted)' }}>Method</span>
                 <span style={{ textAlign: 'right' }}>
                   {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}
-                  {t.depositReference && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Ref: {t.depositReference}</div>}
+                  {t.depositReference && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', wordBreak: 'break-all', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 4 }}><span>Ref: {t.depositReference}</span><CopyButton value={t.depositReference} label="Copy reference" size={12} /></div>}
                 </span>
               </div>
             )}
@@ -149,13 +166,9 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
                 ? "Your proof has been submitted — your account manager will review it shortly."
                 : 'Awaiting your review — check the proof below before approving or correcting.'}
             </div>
-            {t.clientProofEvidence?.length > 0 && (
+            {t.clientProofCount > 0 && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                {t.clientProofEvidence.map((img, i) => (
-                  <a key={i} href={img} target="_blank" rel="noreferrer" className="file-drop-preview" style={{ margin: 0 }}>
-                    <img src={img} alt={`Proof ${i + 1}`} style={{ maxWidth: 110, maxHeight: 90 }} />
-                  </a>
-                ))}
+                <EvidenceImages txId={t.id} kind="proof" alt="Proof" />
               </div>
             )}
           </div>
@@ -189,13 +202,9 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
               You requested <strong>{formatMoney(t.requestedAmount)}</strong> — your account manager confirmed <strong>{formatMoney(t.amount)}</strong> actually arrived.
             </div>
             {t.correctionNote && <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 6 }}>Note: {t.correctionNote}</div>}
-            {t.correctionEvidence?.length > 0 && (
+            {t.correctionCount > 0 && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                {t.correctionEvidence.map((img, i) => (
-                  <a key={i} href={img} target="_blank" rel="noreferrer" className="file-drop-preview" style={{ margin: 0 }}>
-                    <img src={img} alt={`Evidence ${i + 1}`} style={{ maxWidth: 110, maxHeight: 90 }} />
-                  </a>
-                ))}
+                <EvidenceImages txId={t.id} kind="correction" alt="Evidence" />
               </div>
             )}
 
@@ -221,6 +230,43 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
             {appealSent && !t.appealed && (
               <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--success)' }}>
                 Sent to support.{appealCaseId && <> <Link to={`/support?case=${appealCaseId}`} style={{ color: 'inherit', textDecoration: 'underline' }}>View case</Link></>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isOwner && (
+          <div className="tx-dispute">
+            {disputeCaseId ? (
+              <div style={{ fontSize: 13, color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Send size={13} /> Sent to support.
+                <Link to={`/support?case=${disputeCaseId}`} style={{ color: 'inherit', textDecoration: 'underline' }} onClick={onClose}>Open the case</Link>
+              </div>
+            ) : !disputing ? (
+              <button type="button" className="tx-dispute-btn" onClick={() => setDisputing(true)}>
+                <Flag size={14} /> Something wrong? Dispute this
+              </button>
+            ) : (
+              <div className="tx-dispute-form">
+                <div className="tx-dispute-title">What is wrong with this {t.type.replace(/_/g, ' ')}?</div>
+                <div className="tx-dispute-reasons" role="radiogroup" aria-label="Problem">
+                  {[['not_credited', 'Funds sent, not credited'], ['wrong_amount', 'Wrong amount'], ['rejected_wrongly', 'Rejected by mistake'], ['delayed', 'Taking too long'], ['not_mine', 'I do not recognise it'], ['other', 'Something else']].map(([id, label]) => (
+                    <button key={id} type="button" role="radio" aria-checked={disputeReason === id} className={'tx-dispute-chip' + (disputeReason === id ? ' on' : '')} onClick={() => setDisputeReason(id)}>{label}</button>
+                  ))}
+                </div>
+                <textarea
+                  value={disputeNote}
+                  onChange={(e) => setDisputeNote(e.target.value)}
+                  placeholder={disputeReason === 'other' ? 'Describe the problem' : 'Anything support should know (optional)'}
+                  maxLength={2000}
+                  className="tx-dispute-note"
+                />
+                {disputeError && <div className="form-error" style={{ marginTop: 8 }}>{disputeError}</div>}
+                <div className="tx-dispute-actions">
+                  <button type="button" className="tx-btn" onClick={() => { setDisputing(false); setDisputeError('') }}>Cancel</button>
+                  <button type="button" className="tx-btn deposit" disabled={disputeBusy} onClick={handleDispute}>{disputeBusy ? 'Sending…' : 'Send to support'}</button>
+                </div>
+                <div className="dz-muted" style={{ fontSize: 11.5, marginTop: 8 }}>This opens a support case with this transaction attached, so you will not need to explain which one.</div>
               </div>
             )}
           </div>

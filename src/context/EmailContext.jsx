@@ -56,9 +56,3 @@ export function useEmail() {
   return ctx
 }
 
-// Minimal {{placeholder}} substitution for templates stored in
-// settings — enough for "{{name}}" in the welcome email without
-// pulling in a templating library for one use case.
-export function fillTemplate(template, vars) {
-  return (template || '').replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '')
-}

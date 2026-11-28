@@ -4,6 +4,8 @@ import { pool } from '../db.js'
 import { requireAuth, requireRole, requirePermission } from '../middleware/auth.js'
 import { generateUid } from '../utils/uid.js'
 import { generateReferralCode } from '../utils/referralCode.js'
+import { planDemoClient, writeDemoActivity, DEMO_ARCHETYPE_LABELS } from '../utils/demoProfiles.js'
+import { getCurrentPrices } from '../services/priceEngine.js'
 import { logAudit } from '../utils/auditLog.js'
 import { publicUser } from '../utils/publicUser.js'
 import { ADMIN_TIERS } from '../config/adminTiers.js'
@@ -12,8 +14,8 @@ import { checkPassword } from '../utils/passwordPolicy.js'
 
 const router = Router()
 
-const DEMO_FIRST_NAMES = ['Olivia', 'Liam', 'Emma', 'Noah', 'Ava', 'Ethan', 'Sophia', 'Mason', 'Isabella', 'Lucas', 'Mia', 'Elijah', 'Amelia', 'James', 'Harper', 'Benjamin', 'Evelyn', 'Henry', 'Abigail', 'Alexander', 'Ella', 'Sebastian', 'Scarlett', 'Jack', 'Grace', 'Owen', 'Chloe', 'Daniel', 'Victoria', 'Matthew', 'Riley', 'Samuel', 'Zoey', 'David', 'Lily', 'Joseph', 'Hannah', 'Carter', 'Layla', 'Wyatt']
-const DEMO_LAST_NAMES = ['Bennett', 'Carter', 'Diaz', 'Evans', 'Foster', 'Grant', 'Hayes', 'Ibrahim', 'Jensen', 'Kelly', 'Lawson', 'Mitchell', 'Nguyen', 'Ortiz', 'Parker', 'Quinn', 'Reyes', 'Sullivan', 'Turner', 'Underwood', 'Vance', 'Walsh', 'Xu', 'Young', 'Zimmerman', 'Abbott', 'Brooks', 'Chavez', 'Dawson', 'Ellis']
+const DEMO_FIRST_NAMES = ['Olivia', 'Liam', 'Emma', 'Noah', 'Ava', 'Ethan', 'Sophia', 'Mason', 'Isabella', 'Lucas', 'Mia', 'Elijah', 'Amelia', 'James', 'Harper', 'Benjamin', 'Evelyn', 'Henry', 'Abigail', 'Alexander', 'Ella', 'Sebastian', 'Scarlett', 'Jack', 'Grace', 'Owen', 'Chloe', 'Daniel', 'Victoria', 'Matthew', 'Riley', 'Samuel', 'Zoey', 'David', 'Lily', 'Joseph', 'Hannah', 'Carter', 'Layla', 'Wyatt', 'Chinedu', 'Adaeze', 'Tunde', 'Ngozi', 'Emeka', 'Amara', 'Kwame', 'Abena', 'Kofi', 'Zainab', 'Ibrahim', 'Fatima', 'Thabo', 'Naledi', 'Wanjiru', 'Omar', 'Priya', 'Arjun', 'Chen', 'Mateo']
+const DEMO_LAST_NAMES = ['Bennett', 'Carter', 'Diaz', 'Evans', 'Foster', 'Grant', 'Hayes', 'Ibrahim', 'Jensen', 'Kelly', 'Lawson', 'Mitchell', 'Nguyen', 'Ortiz', 'Parker', 'Quinn', 'Reyes', 'Sullivan', 'Turner', 'Underwood', 'Vance', 'Walsh', 'Xu', 'Young', 'Zimmerman', 'Abbott', 'Brooks', 'Chavez', 'Dawson', 'Ellis', 'Okafor', 'Adeyemi', 'Balogun', 'Eze', 'Mensah', 'Osei', 'Njoroge', 'Dlamini', 'Nkosi', 'Sharma', 'Patel', 'Schmidt', 'Hassan']
 const DEMO_EMAIL_DOMAINS = ['gmail.com', 'outlook.com', 'yahoo.com', 'proton.me']
 
 function randomDemoName() {
@@ -22,13 +24,13 @@ function randomDemoName() {
   return `${first} ${last}`
 }
 
-async function demoEmailFor(name) {
+async function demoEmailFor(name, client = pool) {
   const domain = DEMO_EMAIL_DOMAINS[Math.floor(Math.random() * DEMO_EMAIL_DOMAINS.length)]
   const base = name.toLowerCase().replace(/[^a-z]+/g, '.')
   let suffix = ''
   let n = 1
   let email = `${base}${suffix}@${domain}`
-  while ((await pool.query('SELECT 1 FROM users WHERE email = $1', [email])).rows.length) {
+  while ((await client.query('SELECT 1 FROM users WHERE email = $1', [email])).rows.length) {
     suffix = String(n)
     email = `${base}${suffix}@${domain}`
     n += 1
@@ -243,28 +245,77 @@ router.post('/demo-clients', requireAuth, requirePermission('manageAdmins'), asy
   const count = Number(req.body?.count)
   if (!count || count <= 0) return res.status(400).json({ error: 'Enter a number of clients above zero.' })
   if (count > 200) return res.status(400).json({ error: 'Generate at most 200 at a time.' })
+  const minBalance = Math.max(10, Number(req.body?.minBalance) || 50)
+  const maxBalance = Math.max(minBalance + 1, Number(req.body?.maxBalance) || 20000)
 
   // Demo accounts get a random password nobody knows, so ONE hash is shared by the whole batch
   // (hashing each one separately took several seconds on a slow computer and looked like nothing happened).
   const demoPasswordHash = await bcrypt.hash(Math.random().toString(36).slice(2, 12), 10)
+  const prices = getCurrentPrices()
   const created = []
-  for (let i = 0; i < count; i++) {
-    const name = randomDemoName()
-    const email = await demoEmailFor(name)
-    const daysAgo = Math.floor(Math.random() * 90)
-    const joinedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
-    const uid = await generateUid('user', joinedAt)
-    const referralCode = await generateReferralCode(name)
-    const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash, uid, referral_code, is_demo_generated, created_by_admin_id, created_at)
-       VALUES ($1, $2, $3, $4, $5, true, $6, $7) RETURNING *`,
-      [name, email, demoPasswordHash, uid, referralCode, req.user.id, joinedAt]
-    )
-    created.push(rows[0])
+  const mix = {}
+  const referralCounts = new Map()
+  let totalDeposited = 0
+  let sessions = 0
+  // One transaction for the whole batch: either every client is created with its history, or none are.
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    for (let i = 0; i < count; i++) {
+      const name = randomDemoName()
+      const email = await demoEmailFor(name, db) // db: sees this batch's own unsaved rows
+      const daysAgo = 3 + Math.floor(Math.random() * 120)
+      const joinedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
+      const uid = await generateUid('user', joinedAt)
+      const referralCode = await generateReferralCode(name, db)
+      const plan = planDemoClient({ joinedAt, minBalance, maxBalance })
+      const kyc = plan.kycVerified
+        ? { documentType: 'id', hasFrontImage: false, hasBackImage: false, status: 'verified', submittedAt: joinedAt.toISOString(), reviewedAt: joinedAt.toISOString(), reviewedByName: 'Demo data', reviewNote: null }
+        : null
+      const { rows } = await db.query(
+        `INSERT INTO users (name, email, password_hash, uid, referral_code, is_demo_generated, created_by_admin_id, created_at,
+                            phone, country, preferred_currency, tier, kyc, email_verified_at, flagged_for_review)
+         VALUES ($1,$2,$3,$4,$5,true,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+        [name, email, demoPasswordHash, uid, referralCode, req.user.id, joinedAt,
+         plan.phone, plan.country, plan.preferredCurrency, plan.tier, kyc ? JSON.stringify(kyc) : null,
+         plan.emailVerified ? joinedAt : null, plan.flagged]
+      )
+      await writeDemoActivity(db, rows[0].id, plan, req.user.id, prices)
+      // About 4 in 10 demo clients were "referred" by someone from this batch who joined earlier
+      // (busy referrers attract more: weight = 1 + people they already referred). The bonus is an
+      // ordinary approved referral_bonus transaction, labelled demo, so balances stay record-based.
+      const earlier = created.filter((c) => new Date(c.created_at) < joinedAt)
+      if (earlier.length > 0 && Math.random() < 0.4) {
+        const weights = earlier.map((c) => 1 + (referralCounts.get(c.id) || 0) * 2)
+        let roll = Math.random() * weights.reduce((a, b) => a + b, 0)
+        const referrer = earlier.find((_, idx) => (roll -= weights[idx]) <= 0) || earlier[0]
+        referralCounts.set(referrer.id, (referralCounts.get(referrer.id) || 0) + 1)
+        await db.query('UPDATE users SET referred_by = $1 WHERE id = $2', [referrer.id, rows[0].id])
+        await db.query(
+          `INSERT INTO transactions (user_id, type, amount, status, reviewed_by, reviewed_at, created_at, note, details)
+           VALUES ($1, 'referral_bonus', 25, 'approved', $2, $3, $3, $4, $5)`,
+          [referrer.id, req.user.id, new Date(joinedAt.getTime() + 86400000), `Referral bonus for ${name}`,
+           JSON.stringify({ demo: true, referredUserId: rows[0].id, referredUserName: name, campaignName: 'Demo referral bonus' })]
+        )
+      }
+      created.push(rows[0])
+      mix[plan.archetype] = (mix[plan.archetype] || 0) + 1
+      totalDeposited += plan.deposits.reduce((sum, d) => sum + d.amount, 0)
+      sessions += plan.sessions.length
+    }
+    await db.query('COMMIT')
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    db.release()
   }
 
-  await logAudit({ action: 'demo_clients_generated', actor: req.user, details: { count: created.length } })
-  res.status(201).json({ users: created.map(publicUser) })
+  await logAudit({ action: 'demo_clients_generated', actor: req.user, details: { count: created.length, mix } })
+  res.status(201).json({
+    users: created.map(publicUser),
+    summary: { count: created.length, totalDeposited: Math.round(totalDeposited * 100) / 100, sessions, mix: Object.entries(mix).map(([id, n]) => ({ id, label: DEMO_ARCHETYPE_LABELS[id], count: n })) }
+  })
 })
 
 // Removes every account ever created by POST /demo-clients — real

@@ -10,7 +10,6 @@
 
 export const REAL_SYMBOLS = ['BTC/USD', 'ETH/USD']
 export const FX_SYMBOLS = ['EUR/USD', 'GBP/USD', 'XAU/USD', 'XAG/USD']
-export const SIMULATED_SYMBOLS = FX_SYMBOLS // kept for older imports
 
 const STARTING_PRICES = {
   'BTC/USD': 64200,

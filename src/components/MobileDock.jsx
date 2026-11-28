@@ -16,7 +16,7 @@ const SHORT = {
   '/support': 'Support', '/kyc': 'Verify', '/settings': 'Settings',
   // admin pages
   '/admin/users': 'Clients', '/admin/trading': 'Trade', '/admin/support': 'Inbox', '/admin/broadcast': 'Broadcast',
-  '/admin/scenario': 'Scenario', '/admin/referral-campaigns': 'Referral', '/admin/business-settings': 'Business',
+  '/admin/scenario': 'Scenario', '/admin/referral-campaigns': 'Referral', '/admin/referral-network': 'Network', '/admin/business-settings': 'Business',
   '/admin/audit-log': 'Audit', '/admin/email-outbox': 'Outbox', '/admin/accounts': 'Admins', '/admin/generate-clients': 'Demo'
 }
 
@@ -46,6 +46,7 @@ export default function MobileDock() {
   const [quickOpen, setQuickOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [typing, setTyping] = useState(false)
+  const [compact, setCompact] = useState(false) // scrolling down shrinks the bar to icons only
 
   // Hide the bar while a keyboard is up (typing in a form or the chat box).
   useEffect(() => {
@@ -55,6 +56,24 @@ export default function MobileDock() {
     window.addEventListener('focusin', onIn)
     window.addEventListener('focusout', onOut)
     return () => { window.removeEventListener('focusin', onIn); window.removeEventListener('focusout', onOut) }
+  }, [])
+
+  // Scroll down -> shrink the bar to a small icon pill; scroll up (or reach the top) -> expand again.
+  useEffect(() => {
+    let lastY = window.scrollY
+    let ticking = false
+    const update = () => {
+      const y = window.scrollY
+      const dy = y - lastY
+      if (y < 40) setCompact(false)
+      else if (dy > 8) setCompact(true)
+      else if (dy < -8) setCompact(false)
+      if (Math.abs(dy) > 8 || y < 40) lastY = y
+      ticking = false
+    }
+    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update) } }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   function go(to) {
@@ -89,7 +108,7 @@ export default function MobileDock() {
 
   return (
     <>
-      <nav className={'m-bar' + (typing ? ' typing' : '')} aria-label="Main">
+      <nav className={'m-bar' + (typing ? ' typing' : '') + (compact && !quickOpen ? ' compact' : '')} aria-label="Main">
         {left.map((p) => <TabLink key={p.to} page={p} />)}
         <button type="button" className={'m-bar-plus' + (quickOpen ? ' open' : '')} onClick={() => setQuickOpen(true)} aria-label={isAdmin ? 'Quick actions: requests, support, trading' : 'Quick actions: deposit, withdraw, invest'}>
           <Plus size={26} strokeWidth={2.6} />

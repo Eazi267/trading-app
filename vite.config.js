@@ -3,6 +3,13 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // Production build: no source maps (nobody can download your readable source),
+  // and console.log / debugger statements are stripped.
+  esbuild: { drop: process.env.NODE_ENV === 'production' || process.argv.includes('build') ? ['console', 'debugger'] : [] },
+  build: {
+    sourcemap: false,
+    rollupOptions: { output: { manualChunks: { vendor: ['react', 'react-dom', 'react-router-dom'], charts: ['recharts'] } } }
+  },
   server: {
     port: 5173,
     open: true,

@@ -84,11 +84,12 @@ export default function AdminBalanceView() {
         ) : (
           <div className="rf-list">
             {balances.map((b) => (
-              <Link key={b.user.id} to={`/admin/users/${b.user.id}`} className="rf-item ad-link">
+              <Link key={b.user.id} to={`/admin/users/${b.user.id}`} className="rf-item ad-link cl-row bal-row">
                 <span className="rf-av">{(b.user.name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>
                 <span className="rf-who">
                   <strong>{b.user.name}</strong>
-                  <span className="dz-muted">{getTier(b.user.tier)?.name || 'No tier'} · available {formatMoney(b.available)} · committed {formatMoney(b.committed)}{b.pendingReview > 0 ? ` · pending review ${formatMoney(b.pendingReview)}` : ''}</span>
+                  <span className="dz-muted cl-line-d">{getTier(b.user.tier)?.name || 'No tier'} · available {formatMoney(b.available)} · committed {formatMoney(b.committed)}{b.pendingReview > 0 ? ` · pending review ${formatMoney(b.pendingReview)}` : ''}</span>
+                  <span className="cl-line">{getTier(b.user.tier)?.name || 'No tier'}{b.pendingReview > 0 ? ` · ${formatMoney(b.pendingReview)} in review` : ''}</span>
                 </span>
                 <span className="mono cl-bal">{formatMoney(b.total)}</span>
               </Link>

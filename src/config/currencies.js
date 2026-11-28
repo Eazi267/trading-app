@@ -127,6 +127,20 @@ export const COUNTRY_CURRENCY = {
 // with the currency map above.
 export const COUNTRIES = Object.keys(COUNTRY_CURRENCY)
 
+// International dial code per country, used to keep the start of a phone
+// number in step with the chosen country. "Other" has none, so it never rewrites.
+export const COUNTRY_DIAL = {
+  Nigeria: '+234', 'United States': '+1', 'United Kingdom': '+44', Canada: '+1', 'South Africa': '+27',
+  Ghana: '+233', Kenya: '+254', Uganda: '+256', Tanzania: '+255', Rwanda: '+250', Ethiopia: '+251',
+  Senegal: '+221', "Côte d'Ivoire": '+225', Germany: '+49', France: '+33', Spain: '+34', Italy: '+39',
+  Netherlands: '+31', Ireland: '+353', Portugal: '+351', Belgium: '+32', Austria: '+43', Poland: '+48',
+  Switzerland: '+41', Sweden: '+46', Norway: '+47', Denmark: '+45', Turkey: '+90', Australia: '+61',
+  'New Zealand': '+64', Japan: '+81', China: '+86', 'Hong Kong': '+852', India: '+91', Pakistan: '+92',
+  Bangladesh: '+880', Philippines: '+63', Indonesia: '+62', Vietnam: '+84', Thailand: '+66', Malaysia: '+60',
+  Singapore: '+65', 'United Arab Emirates': '+971', 'Saudi Arabia': '+966', Israel: '+972', Egypt: '+20',
+  Morocco: '+212', Brazil: '+55', Mexico: '+52', Colombia: '+57', Argentina: '+54'
+}
+
 export function getCurrency(code) {
   return CURRENCIES.find((c) => c.code === code) || CURRENCIES[0]
 }

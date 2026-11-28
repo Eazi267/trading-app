@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
-import { ArrowRight, Wallet, Users, Activity, ClipboardCheck, LifeBuoy, Clock, ChevronRight } from 'lucide-react'
+import { ArrowRight, Wallet, Users, Activity, ClipboardCheck, LifeBuoy, Clock, ChevronRight, TrendingUp, Megaphone } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
 import { hasPermission } from '../config/adminTiers.js'
+import { PhoneTabs, SwipeCards } from '../components/PhoneKit.jsx'
 import { useCountUp } from '../hooks/useCountUp.js'
 import { useSkeleton } from '../hooks/useSkeleton.js'
 import { getTier } from '../config/tiers.js'
@@ -52,6 +53,8 @@ export default function AdminDashboardView() {
   const { users, currentUser } = useAuth()
   const { unreadForAdminCount } = useSupport()
   const [trendDays, setTrendDays] = useState(14)
+  const [ptab, setPtab] = useState('overview') // phone section
+  const on = (id) => ' pk-sec' + (ptab === id ? ' on' : '')
 
   const totals = getPlatformTotals(users, transactions, sessions)
   const balances = getClientBalances(users, transactions, sessions).sort((a, b) => b.total - a.total)
@@ -69,7 +72,36 @@ export default function AdminDashboardView() {
         <div className="dz-muted">Platform-wide overview across every client account. All figures are calculated, not entered.</div>
       </header>
 
-      <div className="ad-kpis">
+      {/* Phone only: one big figure, then swipe cards (the 4-box grid below is hidden on phones). */}
+      <div className="pk-phone-only ad-phone-hero">
+        <div className="ad-ph-k"><Wallet size={14} /> Total AUM</div>
+        <div className="ad-ph-big mono">{formatMoney(totals.totalAUM)}</div>
+        <div className="ad-ph-sub"><Link to="/admin/users">{totals.totalClients} clients</Link> · {totals.activeSessionCount} active sessions</div>
+        <SwipeCards label="Platform highlights">
+          <Link to="/transactions" className={'ph-card' + (pendingCount > 0 ? ' ph-card-notice' : '')}>
+            <span className="ph-card-ico"><ClipboardCheck size={20} /></span>
+            <strong>{pendingCount} pending {pendingCount === 1 ? 'request' : 'requests'}</strong>
+            <small>Deposits, withdrawals and profit reviews</small>
+            <span className="ph-card-go">Review <ChevronRight size={14} /></span>
+          </Link>
+          <Link to="/admin/trading" className="ph-card">
+            <span className="ph-card-k">Active sessions</span>
+            <b className="ph-card-big mono">{totals.activeSessionCount}</b>
+            <small>{endingSoon} ending within 24h</small>
+            <span className="ph-card-go">Trading <ChevronRight size={14} /></span>
+          </Link>
+          {canSupport && (
+            <Link to="/admin/support" className="ph-card">
+              <span className="ph-card-k">Unread support</span>
+              <b className="ph-card-big mono">{unreadForAdminCount}</b>
+              <small>Replies waiting for you</small>
+              <span className="ph-card-go">Inbox <ChevronRight size={14} /></span>
+            </Link>
+          )}
+        </SwipeCards>
+      </div>
+
+      <div className="ad-kpis ad-desktop-only">
         {loading ? (
           [1, 2, 3, 4].map((i) => <div key={i} className="skeleton ad-kpi-skel" />)
         ) : (
@@ -82,9 +114,29 @@ export default function AdminDashboardView() {
         )}
       </div>
 
-      <div className="dz-grid">
+      <nav className="ph-actions ad-phone-actions" aria-label="Quick actions">
+        {[
+          hasPermission(currentUser, 'finance') && { to: '/transactions', icon: ClipboardCheck, label: 'Requests', badge: pendingCount },
+          canSupport && { to: '/admin/support', icon: LifeBuoy, label: 'Support', badge: unreadForAdminCount },
+          hasPermission(currentUser, 'trade') && { to: '/admin/trading', icon: TrendingUp, label: 'Trade' },
+          { to: '/admin/users', icon: Users, label: 'Clients' },
+          canSupport && { to: '/admin/broadcast', icon: Megaphone, label: 'Broadcast' }
+        ].filter(Boolean).map((a) => {
+          const Icon = a.icon
+          return (
+            <Link key={a.label} to={a.to} className="ph-act">
+              <span className="ph-act-ico"><Icon size={20} />{a.badge > 0 && <i className="ph-act-badge">{a.badge > 9 ? '9+' : a.badge}</i>}</span>
+              <span>{a.label}</span>
+            </Link>
+          )
+        })}
+      </nav>
+
+      <PhoneTabs label="Dashboard sections" value={ptab} onChange={setPtab} options={[{ id: 'overview', label: 'Overview' }, { id: 'clients', label: 'Top clients' }, { id: 'activity', label: 'Activity' }]} />
+
+      <div className="dz-grid ad-dash">
         <div className="dz-main">
-          <div className="dz-card">
+          <div className={'dz-card ad-chart' + on('overview')}>
             <div className="dz-card-head">
               <h3>Deposits vs withdrawals, last {trendDays} days</h3>
               <div className="dz-ranges" role="tablist" aria-label="Range">
@@ -106,7 +158,7 @@ export default function AdminDashboardView() {
             </ResponsiveContainer>
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card ad-recent' + on('activity')}>
             <div className="dz-card-head"><h3>Recent activity, all clients</h3></div>
             {recentActivity.length === 0 ? (
               <div className="dz-empty">Nothing yet.</div>
@@ -128,7 +180,7 @@ export default function AdminDashboardView() {
         </div>
 
         <aside className="dz-side">
-          <div className="dz-card">
+          <div className={'dz-card ad-needs' + on('overview')}>
             <div className="dz-card-head"><h3>Needs attention</h3></div>
             <Link to="/transactions" className={'ad-todo' + (pendingCount > 0 ? ' hot' : '')}>
               <span className="ad-todo-ico"><ClipboardCheck size={17} /></span>
@@ -149,7 +201,7 @@ export default function AdminDashboardView() {
             </Link>
           </div>
 
-          <div className="dz-card">
+          <div className={'dz-card ad-top' + on('clients')}>
             <div className="dz-card-head">
               <h3>Top clients by balance</h3>
               <Link to="/admin/users">All <ArrowRight size={12} /></Link>

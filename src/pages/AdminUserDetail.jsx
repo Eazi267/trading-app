@@ -1,3 +1,4 @@
+import { docLabel } from '../config/kycDocs.js'
 import { useState , useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import KycImage from '../components/KycImage.jsx'
@@ -291,7 +292,7 @@ if (sent.error) {
       </div>
 
       <div className={sec('overview')}>
-      <div className="panel" style={{ marginBottom: 16 }}>
+      <div className="panel ud-bal-panel" style={{ marginBottom: 16 }}>
         <div className="panel-head"><h3>Client balance</h3></div>
         <div className="stats-grid" style={{ padding: '16px 20px' }}>
           {(() => {
@@ -488,19 +489,19 @@ if (sent.error) {
                     {targetUser.kyc.status}
                   </span>
                   <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                    {targetUser.kyc.documentType === 'passport' ? 'Passport' : 'National ID'} · submitted {formatDate(targetUser.kyc.submittedAt)}
+                    {docLabel(targetUser.kyc.documentType)} · submitted {formatDate(targetUser.kyc.submittedAt)}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
                   <div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Front</div>
-                    <KycImage userId={targetUser.id} slot="front" alt="Document front" style={{ width: 200, borderRadius: 8, border: '1px solid var(--border)' }} />
+                    <KycImage demo={!!targetUser.isDemoGenerated} userId={targetUser.id} slot="front" alt="Document front" style={{ width: 200, borderRadius: 8, border: '1px solid var(--border)' }} />
                   </div>
                   {targetUser.kyc.hasBackImage && (
                     <div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Back</div>
-                      <KycImage userId={targetUser.id} slot="back" alt="Document back" style={{ width: 200, borderRadius: 8, border: '1px solid var(--border)' }} />
+                      <KycImage demo={!!targetUser.isDemoGenerated} userId={targetUser.id} slot="back" alt="Document back" style={{ width: 200, borderRadius: 8, border: '1px solid var(--border)' }} />
                     </div>
                   )}
                 </div>
@@ -833,7 +834,7 @@ if (sent.error) {
                   </div>
                 )}
 
-                <div className="stats-grid" style={{ padding: '16px 20px 0' }}>
+                <div className="stats-grid ud-sess-stats" style={{ padding: '16px 20px 0' }}>
                   <div className="stat-card">
                     <div className="stat-label">Session cash (uncommitted)</div>
                     <div className="stat-value">{formatMoney(selectedSession.cash)}</div>
@@ -860,7 +861,7 @@ if (sent.error) {
                     })()}
                   </div>
                   {leverageError && <div className="form-error" style={{ marginBottom: 8 }}>{leverageError}</div>}
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="ud-ctl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input
                       type="number"
                       value={leverageInput}
@@ -871,7 +872,7 @@ if (sent.error) {
                     <button className="tx-btn" style={{ padding: '8px 14px', fontSize: 13 }} onClick={handleSetLeverage}>
                       Apply
                     </button>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <span className="ud-help" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Only affects positions opened from now on — open positions keep the leverage they started with.
                     </span>
                   </div>
@@ -886,7 +887,7 @@ if (sent.error) {
                     })()}
                   </div>
                   {durationError && <div className="form-error" style={{ marginBottom: 8 }}>{durationError}</div>}
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="ud-ctl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input
                       type="number"
                       value={durationInput}
@@ -897,7 +898,7 @@ if (sent.error) {
                     <button className="tx-btn" style={{ padding: '8px 14px', fontSize: 13 }} onClick={handleSetDuration}>
                       Apply
                     </button>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <span className="ud-help" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Recalculates the deadline from when the session started — extend or shorten it.
                     </span>
                   </div>
@@ -905,7 +906,7 @@ if (sent.error) {
 
                 {tradeError && <div className="form-error" style={{ margin: '16px 20px 0' }}>{tradeError}</div>}
 
-                <div style={{ padding: '16px 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+                <div className="ud-open" style={{ padding: '16px 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
                   <select
                     value={tradeSymbol}
                     onChange={(e) => setTradeSymbol(e.target.value)}
@@ -915,7 +916,7 @@ if (sent.error) {
                       <option key={symbol} value={symbol}>{symbol}</option>
                     ))}
                   </select>
-                  <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                  <span className="ud-px" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                     @ {formatMoney(effectivePrices[tradeSymbol])}
                   </span>
                   <div className="segment-tabs" style={{ margin: 0, padding: 3 }}>
@@ -946,7 +947,7 @@ if (sent.error) {
                   <button className="tx-btn deposit" style={{ padding: '8px 14px', fontSize: 13 }} onClick={handleOpenPosition}>
                     Open {tradeDirection} position ({selectedSession.leverage}x)
                   </button>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <span className="ud-help" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     Committed from this session's own cash — never the client's wider balance.
                   </span>
                 </div>
@@ -954,7 +955,7 @@ if (sent.error) {
                 {selectedSession.positions.length === 0 ? (
                   <div className="empty-state"><p>No open positions in this session.</p></div>
                 ) : (
-                  <table>
+                  <table className="ud-pos">
                     <thead>
                       <tr><th>Symbol</th><th style={{ textAlign: 'right' }}>Margin</th><th style={{ textAlign: 'right' }}>Entry price</th><th style={{ textAlign: 'right' }}>Current price</th><th style={{ textAlign: 'right' }}>Live P&L</th><th></th></tr>
                     </thead>
@@ -971,10 +972,10 @@ if (sent.error) {
                                 {isShort ? 'short' : 'long'}
                               </span>
                             </td>
-                            <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(p.marginAmount)}</td>
-                            <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(p.entryPrice)}</td>
-                            <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(currentPrice)}</td>
-                            <td className={livePnl >= 0 ? 'pnl-up' : 'pnl-down'} style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>
+                            <td data-label="Margin" style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(p.marginAmount)}</td>
+                            <td data-label="Entry price" style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(p.entryPrice)}</td>
+                            <td data-label="Current price" style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(currentPrice)}</td>
+                            <td data-label="Live P&L" className={livePnl >= 0 ? 'pnl-up' : 'pnl-down'} style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>
                               {livePnl >= 0 ? '+' : ''}{formatMoney(livePnl)}
                             </td>
                             <td style={{ textAlign: 'right' }}>
@@ -1058,7 +1059,7 @@ if (sent.error) {
                     <div className="entity-card-meta">
                       <span>{formatDate(t.date)}</span>
                       {t.type === 'withdrawal' && t.withdrawalMethod && (
-                        <span>{METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}{t.destinationAddress ? ` → ${t.destinationAddress}` : ''}</span>
+                        <span>{METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}{t.destinationAddress ? ` → ${t.destinationAddress}` : ''}{t.destinationAddress && <CopyButton value={t.destinationAddress} label="Copy address" size={12} style={{ marginLeft: 4 }} />}</span>
                       )}
                       {(t.type === 'deposit' || t.type === 'fee_payment') && t.depositMethod && (
                         <span>via {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}{t.depositReference ? ` · ${t.depositReference}` : ''}</span>
@@ -1126,7 +1127,7 @@ if (sent.error) {
 
         {sessionError && <div className="form-error" style={{ margin: '16px 20px 0' }}>{sessionError}</div>}
 
-        <div style={{ padding: '16px 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+        <div className="ud-sess-form" style={{ padding: '16px 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
           <select
             value={newSessionTier}
             onChange={(e) => {
@@ -1157,7 +1158,7 @@ if (sent.error) {
             type="number"
             value={newSessionAmount}
             onChange={(e) => setNewSessionAmount(e.target.value)}
-            placeholder="Session amount (USD)"
+            placeholder="Amount (USD)" aria-label="Session amount in USD"
             style={{ width: 170, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13 }}
           />
           <button className="tx-btn deposit" style={{ padding: '8px 14px', fontSize: 13 }} onClick={handleStartSession}>
@@ -1169,7 +1170,7 @@ if (sent.error) {
           <div className="empty-state"><p>No sessions yet.</p></div>
         ) : (
           <>
-            <table>
+            <table className="ud-sess">
               <thead>
                 <tr><th>Tier</th><th style={{ textAlign: 'right' }}>Amount</th><th style={{ textAlign: 'right' }}>Leverage</th><th>Started</th><th>Status</th><th style={{ textAlign: 'right' }}>Result</th><th></th></tr>
               </thead>
@@ -1183,10 +1184,10 @@ if (sent.error) {
                   return (
                     <tr key={s.id}>
                       <td style={{ fontWeight: 600 }}>{tier?.name || s.tierId}</td>
-                      <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(s.amount)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{isAwaiting ? '—' : `${s.leverage}x`}</td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{isAwaiting ? `Committed ${formatDate(s.committedAt)}` : formatDate(s.startedAt)}</td>
-                      <td>
+                      <td data-label="Amount" style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{formatMoney(s.amount)}</td>
+                      <td data-label="Leverage" style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{isAwaiting ? '—' : `${s.leverage}x`}</td>
+                      <td data-label="Started" style={{ color: 'var(--text-muted)', fontSize: 13 }}>{isAwaiting ? `Committed ${formatDate(s.committedAt)}` : formatDate(s.startedAt)}</td>
+                      <td data-label="Status">
                         <span className={'status-pill status-' + (s.status === 'active' || s.status === 'awaiting_start' ? 'pending' : s.status === 'cancelled' ? 'rejected' : 'approved')}>
                           {isAwaiting ? 'awaiting start' : s.status}
                         </span>
@@ -1194,7 +1195,7 @@ if (sent.error) {
                           <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 6 }}>{formatTimeLeft(s.expiresAt)}</span>
                         )}
                       </td>
-                      <td className={isAwaiting ? undefined : (livePnl >= 0 ? 'pnl-up' : 'pnl-down')} style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontWeight: isAwaiting ? 400 : 600 }}>
+                      <td data-label="Result" className={isAwaiting ? undefined : (livePnl >= 0 ? 'pnl-up' : 'pnl-down')} style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontWeight: isAwaiting ? 400 : 600 }}>
                         {isAwaiting
                           ? <span style={{ color: 'var(--text-muted)', fontFamily: 'inherit', fontWeight: 400 }}>{s.durationDays}-day session once started</span>
                           : s.status === 'active'

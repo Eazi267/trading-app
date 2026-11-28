@@ -28,10 +28,12 @@ export default function AdminUsers() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [sortBy, setSortBy] = useState('balance')
+  const [limit, setLimit] = useState(40) // long rosters render in pages, not all at once
 
   const clients = getClients(users)
   const balances = getClientBalances(users, transactions, sessions)
   const balanceFor = (id) => balances.find((b) => b.user.id === id)?.total ?? 0
+  const activeFor = (id) => sessions.some((x) => x.userId === id && x.status === 'active')
   const pendingFor = (id) => transactions.filter((t) => t.userId === id && t.status === 'pending').length
   const totalPending = clients.reduce((n, u) => n + pendingFor(u.id), 0)
   const totalBalance = clients.reduce((n, u) => n + balanceFor(u.id), 0)
@@ -41,6 +43,8 @@ export default function AdminUsers() {
     .filter((u) => !q || u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q) || u.uid?.toLowerCase().includes(q))
     .filter((u) => filter === 'all' || (filter === 'flagged' && u.flaggedForReview) || (filter === 'pending' && pendingFor(u.id) > 0))
     .sort((a, b) => {
+      // real clients first, generated demo clients always underneath them
+      if (Boolean(a.isDemoGenerated) !== Boolean(b.isDemoGenerated)) return a.isDemoGenerated ? 1 : -1
       if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '')
       if (sortBy === 'newest') return new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
       return balanceFor(b.id) - balanceFor(a.id)
@@ -53,7 +57,13 @@ export default function AdminUsers() {
         <div className="dz-muted">Open a client to view and manage their account, including trades. Every change is audit-logged.</div>
       </header>
 
-      <div className="ad-kpis ad-kpis-3">
+      <div className="pk-phone-only ad-phone-hero">
+        <div className="ad-ph-k"><Users size={14} /> Combined balance</div>
+        <div className="ad-ph-big mono">{formatMoney(totalBalance)}</div>
+        <div className="ad-ph-sub">{getClientCount(users)} clients · {totalPending} pending requests{getFlaggedClientCount(users) > 0 ? <> · <button type="button" className="ad-ph-link" onClick={() => setFilter('flagged')}>{getFlaggedClientCount(users)} flagged</button></> : null}</div>
+      </div>
+
+      <div className="ad-kpis ad-kpis-3 cl-kpis ad-desktop-only">
         <div className="ad-kpi"><span className="ad-kpi-ico"><Users size={18} /></span><span className="ad-kpi-label">Total clients</span><b className="ad-kpi-value">{getClientCount(users)}</b></div>
         <div className={'ad-kpi' + (getFlaggedClientCount(users) > 0 ? ' alert' : '')}><span className="ad-kpi-ico"><Flag size={18} /></span><span className="ad-kpi-label">Flagged for review</span><b className="ad-kpi-value">{getFlaggedClientCount(users)}</b></div>
         <div className="ad-kpi"><span className="ad-kpi-ico"><Users size={18} /></span><span className="ad-kpi-label">Combined balance · {totalPending} pending</span><b className="ad-kpi-value">{formatMoney(totalBalance)}</b></div>
@@ -63,7 +73,7 @@ export default function AdminUsers() {
         <div className="cl-tools">
           <label className="cl-search">
             <Search size={15} />
-            <input type="text" placeholder="Search by name, email or UID…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="text" placeholder="Search by name, email or UID…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(40) }} />
           </label>
           <label className="cl-sort">
             <ArrowUpDown size={14} />
@@ -75,7 +85,7 @@ export default function AdminUsers() {
           </label>
           <div className="dz-ranges" role="tablist" aria-label="Filter">
             {FILTERS.map((f) => (
-              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className={'dz-range' + (filter === f.id ? ' on' : '')} onClick={() => setFilter(f.id)}>{f.label}</button>
+              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className={'dz-range' + (filter === f.id ? ' on' : '')} onClick={() => { setFilter(f.id); setLimit(40) }}>{f.label}</button>
             ))}
           </div>
         </div>
@@ -84,18 +94,23 @@ export default function AdminUsers() {
           <div className="dz-empty">No clients match.</div>
         ) : (
           <div className="rf-list">
-            {rows.map((u) => {
+            {rows.slice(0, limit).map((u) => {
               const pending = pendingFor(u.id)
+              const live = activeFor(u.id)
+              const mark = u.flaggedForReview ? ' st-flag' : pending > 0 ? ' st-pend' : live ? ' st-live' : ''
               return (
-                <Link key={u.id} to={`/admin/users/${u.id}`} className={'rf-item ad-link cl-row' + (u.flaggedForReview ? ' flagged' : '')}>
+                <Link key={u.id} to={`/admin/users/${u.id}`} className={'rf-item ad-link cl-row' + (u.flaggedForReview ? ' flagged' : '') + mark}>
                   <span className="rf-av">{initials(u.name)}</span>
                   <span className="rf-who">
                     <strong>{u.name}{u.flaggedForReview && <Flag size={12} className="cl-flag" />}</strong>
                     <span className="dz-muted cl-meta">{u.email} · UID {u.uid}</span>
+                    <span className="cl-line">{getTier(u.tier)?.name || 'No tier'}{u.isDemoGenerated ? ' · Demo' : ''}{u.flaggedForReview && <b className="cl-st cl-st-flag"> · Flagged</b>}{pending > 0 && <b className="cl-st cl-st-pend"> · {pending} pending</b>}{live && <b className="cl-st cl-st-live"> · Session active</b>}</span>
                     <span className="cl-tags">
                       <span className="dz-chip">{getTier(u.tier)?.name || 'No tier'}</span>
                       {u.isDemoGenerated && <span className="dz-chip cl-pending" title="Generated demo account">Demo</span>}
-                      {pending > 0 && <span className="dz-chip cl-pending">{pending} pending</span>}
+                      {u.flaggedForReview && <span className="dz-chip cl-chip-flag">Flagged</span>}
+                      {pending > 0 && <span className="dz-chip cl-chip-pend">{pending} pending</span>}
+                      {live && <span className="dz-chip cl-chip-live">Session active</span>}
                     </span>
                   </span>
                   <span className="mono cl-bal">{formatMoney(balanceFor(u.id))}</span>
@@ -103,6 +118,9 @@ export default function AdminUsers() {
                 </Link>
               )
             })}
+            {rows.length > limit && (
+              <button type="button" className="dz-btn dz-btn-o cl-more" onClick={() => setLimit((n) => n + 40)}>Show more ({rows.length - limit} left)</button>
+            )}
           </div>
         )}
       </div>

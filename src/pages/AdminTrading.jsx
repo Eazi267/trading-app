@@ -9,7 +9,7 @@ import { useApp, positionEquity, REAL_SYMBOLS } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getClients } from '../config/clients.js'
 import { TIERS, ALL_TIERS, getTier } from '../config/tiers.js'
-import { dedupeSeriesForSymbol, bucketToCandles } from '../utils/priceCharts.js'
+import { dedupeSeriesForSymbol, bucketByTime, CANDLE_INTERVALS } from '../utils/priceCharts.js'
 import '../styles/terminal.css'
 
 function formatMoney(n) {
@@ -47,7 +47,6 @@ function sessionProgress(session) {
   return Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100))
 }
 
-const CANDLE_SIZES = [2, 4, 8, 16]
 
 export default function AdminTrading() {
   const {
@@ -73,7 +72,8 @@ export default function AdminTrading() {
   const [closeError, setCloseError] = useState('')
   const [leverageInput, setLeverageInput] = useState('')
   const [leverageError, setLeverageError] = useState('')
-  const [bucketSize, setBucketSize] = useState(4)
+  const [intervalIdx, setIntervalIdx] = useState(0)
+  const interval = CANDLE_INTERVALS[intervalIdx]
   const [tab, setTab] = useState('positions')
   const isPhone = useMediaQuery('(max-width: 900px)')
   const [tradeOpen, setTradeOpen] = useState(false)
@@ -134,7 +134,7 @@ export default function AdminTrading() {
   const series = dedupeSeriesForSymbol(history, tradeSymbol)
   const firstValue = series[0]?.[tradeSymbol]
   const changePercent = firstValue ? ((marketPrice - firstValue) / firstValue) * 100 : 0
-  const candles = bucketToCandles(series, tradeSymbol, bucketSize)
+  const candles = bucketByTime(history, tradeSymbol, interval.ms)
 
   const tier = selectedSession ? getTier(selectedSession.tierId) : null
   const owner = selectedSession ? users.find((u) => u.id === selectedSession.userId) : null
@@ -531,26 +531,26 @@ export default function AdminTrading() {
               <div className="tm-toolbar">
                 <span>{tradeSymbol} · market feed{priceDiffers ? ' (scenario prices apply to the selected session)' : ''}</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  Price changes per candle
+                  Candle size
                   <span className="tm-seg">
-                    {CANDLE_SIZES.map((n) => (
-                      <button key={n} className={n === bucketSize ? 'on' : ''} onClick={() => setBucketSize(n)}>{n}</button>
+                    {CANDLE_INTERVALS.map((o, i) => (
+                      <button key={o.ms} className={i === intervalIdx ? 'on' : ''} onClick={() => setIntervalIdx(i)}>{o.label}</button>
                     ))}
                   </span>
                 </span>
               </div>
               <div className="tm-chart-body">
-                <CandlestickChart candles={candles} height={isPhone ? 230 : 300} />
+                <CandlestickChart candles={candles} intervalMs={interval.ms} height={isPhone ? 230 : 300} />
               </div>
             </div>
 
             <div className="panel">
               <div className="tm-tabs">
                 <button className={tab === 'positions' ? 'on' : ''} onClick={() => setTab('positions')}>
-                  Open positions{selectedSession ? ` (${selectedSession.positions.length})` : ''}
+                  <span className="tm-long">Open positions</span><span className="tm-short">Positions</span>{selectedSession ? ` (${selectedSession.positions.length})` : ''}
                 </button>
-                <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Trade history</button>
-                <button className={tab === 'session' ? 'on' : ''} onClick={() => setTab('session')}>Session &amp; leverage</button>
+                <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}><span className="tm-long">Trade history</span><span className="tm-short">History</span></button>
+                <button className={tab === 'session' ? 'on' : ''} onClick={() => setTab('session')}><span className="tm-long">Session &amp; leverage</span><span className="tm-short">Session</span></button>
               </div>
               {!selectedSession ? (
                 <div className="tm-empty">Select an active session to see its positions.</div>

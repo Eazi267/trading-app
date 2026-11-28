@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import CopyButton from '../components/CopyButton.jsx'
 import { Link } from 'react-router-dom'
 import { LifeBuoy, Send, Search, CheckCircle2, RotateCcw, Receipt, ArrowLeft, Inbox } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
@@ -138,7 +139,10 @@ export default function AdminSupportInbox() {
                 <div className="ib-links">
                   <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link">Open client</Link>
                   {selected.relatedTransactionId && (
-                    <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link"><Receipt size={11} /> Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}</Link>
+                    <>
+                      <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link"><Receipt size={11} /> Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}</Link>
+                      {selected.relatedTransactionRef && <CopyButton value={selected.relatedTransactionRef} label="Copy transaction ID" size={12} />}
+                    </>
                   )}
                 </div>
 

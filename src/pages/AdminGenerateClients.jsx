@@ -12,12 +12,12 @@ function formatMoney(n) {
 
 export default function AdminGenerateClients() {
   const { generateDemoClients, removeDemoClients } = useAuth()
-  const { generateDemoActivity, purgeDataForUsers } = useApp()
+  const { purgeDataForUsers, refreshAll } = useApp()
   const { settings } = useSettings()
 
   const [count, setCount] = useState(10)
-  const [minDeposit, setMinDeposit] = useState(300)
-  const [maxDeposit, setMaxDeposit] = useState(8000)
+  const [minDeposit, setMinDeposit] = useState(50)
+  const [maxDeposit, setMaxDeposit] = useState(30000)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
@@ -50,18 +50,10 @@ export default function AdminGenerateClients() {
     if (!wanted || wanted < 1 || wanted > 200) return setError('Enter a number of clients between 1 and 200.')
     setBusy(true) // shows "Generating…" at once, so a slow computer never looks like nothing happened
     try {
-      const { users: newUsers, error: genError } = await generateDemoClients(wanted)
+      const { summary, error: genError } = await generateDemoClients(wanted, { minBalance: parseFloat(minDeposit) || 50, maxBalance: parseFloat(maxDeposit) || 20000 })
       if (genError) return setError(genError)
-      // Demo deposits and sessions can no longer be generated here (they come from the real
-      // backend), so the accounts start empty. Say so plainly.
-      let stats = null
-      try {
-        stats = generateDemoActivity(
-          newUsers.map((u) => u.id),
-          { minDeposit: parseFloat(minDeposit), maxDeposit: parseFloat(maxDeposit) }
-        )
-      } catch { stats = { error: true } }
-      setResult(stats && !stats.error ? stats : { usersGenerated: newUsers.length, emptyAccounts: true })
+      setResult(summary)
+      try { await refreshAll?.() } catch { /* the lists refresh on their own shortly anyway */ }
       loadDemoCount()
     } catch (err) {
       setError(`Something went wrong while generating: ${err?.message || 'unknown error'}. Check the server window for details.`)
@@ -104,26 +96,24 @@ export default function AdminGenerateClients() {
                 <input className="pg-field" type="number" min="1" max="200" value={count} onChange={(e) => setCount(e.target.value)} />
               </label>
               <label className="st-f">
-                <span className="pg-label">Min deposit (USD)</span>
+                <span className="pg-label">Smallest account (USD)</span>
                 <input className="pg-field" type="number" value={minDeposit} onChange={(e) => setMinDeposit(e.target.value)} />
               </label>
               <label className="st-f">
-                <span className="pg-label">Max deposit (USD)</span>
+                <span className="pg-label">Largest account (USD)</span>
                 <input className="pg-field" type="number" value={maxDeposit} onChange={(e) => setMaxDeposit(e.target.value)} />
               </label>
             </div>
             <button type="button" className="btn-primary pg-start-btn" onClick={handleGenerate} disabled={busy}><Sparkles size={14} /> {busy ? 'Generating…' : 'Generate'}</button>
             {result && (
               <div className="gc-result">
-                {result.emptyAccounts ? (
-                  <>Created {result.usersGenerated} demo client{result.usersGenerated === 1 ? '' : 's'}. They start with no deposits or sessions: demo activity can't be generated anymore because transactions and sessions now come from the real backend.</>
-                ) : (
-                  <>Created {result.usersGenerated} clients, {formatMoney(result.totalDeposited)} in deposits,{' '}
-                  {result.sessionsCreated} sessions ({result.sessionsClosed} settled, {result.sessionsCreated - result.sessionsClosed} still active).</>
-                )}
+                Created {result.count} demo client{result.count === 1 ? '' : 's'} with {formatMoney(result.totalDeposited)} in deposits and {result.sessions} session{result.sessions === 1 ? '' : 's'}.
+                <ul className="gc-mix">
+                  {result.mix.map((m) => <li key={m.id}><b>{m.count}</b> {m.label}</li>)}
+                </ul>
               </div>
             )}
-            <p className="dz-muted st-hint">Each generated account is a real demo client record. Demo deposits and sessions are no longer generated automatically, so these accounts start empty; add activity to them from the Clients page if you need it for a presentation.</p>
+            <p className="dz-muted st-hint">Each client gets a mix of country, phone, verification status, investment tier, balance, and history (deposits, a live or settled session, a withdrawal, or a request waiting for your review). Balances are computed from those records like any real account.</p>
           </div>
         </div>
 

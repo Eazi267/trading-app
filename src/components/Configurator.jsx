@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react'
 import { Settings2, X, Moon, Sun } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
+import { cleanScheme } from '../config/palettes.js'
 
 const ACCENTS = ['ember', 'rose', 'amber', 'sapphire']
 
 export default function Configurator() {
   const [open, setOpen] = useState(false)
   const { theme, setTheme, accent, setAccent } = useApp()
-  const { brand } = useSettings()
+  const { brand, settings } = useSettings()
+  // When the admin enforces a colour scheme, people cannot pick their own accent (and not the mode if that is forced too)
+  const scheme = cleanScheme(settings.colorScheme)
+  const accentLocked = Boolean(scheme?.enforced)
+  const modeLocked = Boolean(scheme?.enforced && scheme.forceMode)
 
   // The avatar menu (phones) opens this panel too.
   useEffect(() => {
@@ -16,6 +21,8 @@ export default function Configurator() {
     window.addEventListener('pulse:open-configurator', show)
     return () => window.removeEventListener('pulse:open-configurator', show)
   }, [])
+
+  if (accentLocked && modeLocked) return null // nothing left for a person to change
 
   return (
     <>
@@ -34,7 +41,7 @@ export default function Configurator() {
           <button className="configurator-close" onClick={() => setOpen(false)}><X size={16} /></button>
         </div>
         <div className="configurator-body">
-          <div className="configurator-section">
+          {!modeLocked && <div className="configurator-section">
             <h3>Mode</h3>
             <div className="mode-toggle">
               <button
@@ -50,8 +57,8 @@ export default function Configurator() {
                 <Sun size={14} /> Light
               </button>
             </div>
-          </div>
-          <div className="configurator-section">
+          </div>}
+          {!accentLocked && <div className="configurator-section">
             <h3>Accent color</h3>
             <div className="accent-swatches">
               {ACCENTS.map((a) => (
@@ -63,7 +70,7 @@ export default function Configurator() {
                 />
               ))}
             </div>
-          </div>
+          </div>}
           <div className="configurator-note">Preferences are saved to this browser.</div>
         </div>
       </div>

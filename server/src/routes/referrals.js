@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { requireAuth, requirePermission } from '../middleware/auth.js'
+import { requireAuth, requirePermission, requireRole } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 
 const router = Router()
@@ -79,6 +79,43 @@ router.post('/campaigns/:id/active', requireAuth, requirePermission('manageSetti
   if (!rows[0]) return res.status(404).json({ error: 'Campaign not found.' })
   await logAudit({ action: active ? 'referral_campaign_activated' : 'referral_campaign_deactivated', actor: req.user, details: { campaignId: rows[0].id } })
   res.json({ campaign: publicCampaign(rows[0]) })
+})
+
+// ADMIN-ONLY, read-only: who referred whom. Powers the Referral Network page.
+// Every client who referred someone, or was referred, appears once with their
+// tier, settled balance (same rules as everywhere else: calculated from records,
+// never stored) and the referral bonuses they have earned. Demo clients are
+// included unless ?includeDemo=0, and flagged so the page can label them.
+router.get('/network', requireAuth, requireRole('admin'), async (req, res) => {
+  const includeDemo = !['0', 'false'].includes(String(req.query.includeDemo))
+  const demoFilter = includeDemo ? '' : 'AND u.is_demo_generated = false'
+  const { rows } = await pool.query(
+    `WITH linked AS (
+       SELECT DISTINCT id FROM (
+         SELECT id FROM users WHERE referred_by IS NOT NULL
+         UNION SELECT referred_by FROM users WHERE referred_by IS NOT NULL
+       ) x
+     )
+     SELECT u.id, u.name, u.uid, u.tier, u.referred_by, u.created_at, u.is_demo_generated, u.deactivated_at,
+            (SELECT COUNT(*) FROM users r WHERE r.referred_by = u.id) AS referral_count,
+            COALESCE((SELECT SUM(CASE
+                WHEN t.type IN ('deposit','session_settlement','capped_profit_release','referral_bonus','signup_bonus') THEN t.amount
+                WHEN t.type = 'withdrawal' THEN -t.amount
+                WHEN t.type = 'reversal' THEN CASE WHEN t.details->>'direction' = 'debit' THEN -t.amount ELSE t.amount END
+                ELSE 0 END)
+              FROM transactions t WHERE t.user_id = u.id AND t.status = 'approved'), 0) AS balance,
+            COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.user_id = u.id AND t.type = 'referral_bonus' AND t.status = 'approved'), 0) AS bonus_earned
+       FROM users u JOIN linked l ON l.id = u.id
+      WHERE u.role = 'user' ${demoFilter}`
+  )
+  const ids = new Set(rows.map((r) => r.id))
+  const nodes = rows.map((r) => ({
+    id: r.id, name: r.name, uid: r.uid, tier: r.tier,
+    referredBy: ids.has(r.referred_by) ? r.referred_by : null,
+    joinedAt: r.created_at, isDemo: r.is_demo_generated, deactivated: !!r.deactivated_at,
+    referrals: Number(r.referral_count), balance: Number(r.balance), bonusEarned: Number(r.bonus_earned)
+  }))
+  res.json({ nodes })
 })
 
 export default router
