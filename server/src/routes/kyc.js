@@ -76,20 +76,31 @@ router.get('/:userId/image/:slot', requireAuth, async (req, res) => {
   res.json({ dataUrl })
 })
 
+// Shared by the route below and by Stage 42's support actions: one review path. Returns { user } or { status, error }.
+// `column` is 'kyc' (identity) or 'kyc_enhanced' (proof of address). `via` goes into the audit entry.
+export async function reviewVerification(targetId, column, approved, note, actor, via = null) {
+  if (column !== 'kyc' && column !== 'kyc_enhanced') throw new Error('bad column')
+  const enhanced = column === 'kyc_enhanced'
+  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [targetId])
+  const target = rows[0]
+  if (!target?.[column]) return { status: 400, error: enhanced ? 'No enhanced verification submission found for this client.' : 'No KYC submission found for this client.' }
+  if (!approved && !note?.trim()) return { status: 400, error: 'Enter a reason for rejecting this document.' }
+
+  const next = { ...target[column], status: approved ? 'verified' : 'rejected', reviewedAt: new Date().toISOString(), reviewedByName: actor.name, reviewNote: approved ? null : note.trim() }
+  const { rows: updated } = await pool.query(`UPDATE users SET ${column} = $1 WHERE id = $2 RETURNING *`, [JSON.stringify(next), target.id])
+
+  const action = enhanced ? (approved ? 'kyc_enhanced_approved' : 'kyc_enhanced_rejected') : (approved ? 'kyc_approved' : 'kyc_rejected')
+  await logAudit({ action, actor, targetUserId: target.id, targetUserName: target.name, details: { ...(approved ? {} : { reason: note.trim() }), ...(via ? { via } : {}) } })
+  return { user: updated[0] }
+}
+
 // ADMIN-ONLY: approves or rejects. A rejection requires a note so
 // the client knows what to fix before resubmitting.
 router.post('/:userId/review', requireAuth, requirePermission('finance'), async (req, res) => {
   const { approved, note } = req.body || {}
-  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.userId])
-  const target = rows[0]
-  if (!target?.kyc) return res.status(400).json({ error: 'No KYC submission found for this client.' })
-  if (!approved && !note?.trim()) return res.status(400).json({ error: 'Enter a reason for rejecting this document.' })
-
-  const nextKyc = { ...target.kyc, status: approved ? 'verified' : 'rejected', reviewedAt: new Date().toISOString(), reviewedByName: req.user.name, reviewNote: approved ? null : note.trim() }
-  const { rows: updated } = await pool.query('UPDATE users SET kyc = $1 WHERE id = $2 RETURNING *', [JSON.stringify(nextKyc), target.id])
-
-  await logAudit({ action: approved ? 'kyc_approved' : 'kyc_rejected', actor: req.user, targetUserId: target.id, targetUserName: target.name, details: approved ? {} : { reason: note.trim() } })
-  res.json({ user: publicUser(updated[0]) })
+  const result = await reviewVerification(req.params.userId, 'kyc', approved, note, req.user)
+  if (result.error) return res.status(result.status).json({ error: result.error })
+  res.json({ user: publicUser(result.user) })
 })
 
 // Enhanced tier (proof of address) — gates bank withdrawal. Requires
@@ -124,16 +135,9 @@ router.post('/enhanced', requireAuth, async (req, res) => {
 
 router.post('/enhanced/:userId/review', requireAuth, requirePermission('finance'), async (req, res) => {
   const { approved, note } = req.body || {}
-  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.userId])
-  const target = rows[0]
-  if (!target?.kyc_enhanced) return res.status(400).json({ error: 'No enhanced verification submission found for this client.' })
-  if (!approved && !note?.trim()) return res.status(400).json({ error: 'Enter a reason for rejecting this document.' })
-
-  const next = { ...target.kyc_enhanced, status: approved ? 'verified' : 'rejected', reviewedAt: new Date().toISOString(), reviewedByName: req.user.name, reviewNote: approved ? null : note.trim() }
-  const { rows: updated } = await pool.query('UPDATE users SET kyc_enhanced = $1 WHERE id = $2 RETURNING *', [JSON.stringify(next), target.id])
-
-  await logAudit({ action: approved ? 'kyc_enhanced_approved' : 'kyc_enhanced_rejected', actor: req.user, targetUserId: target.id, targetUserName: target.name, details: approved ? {} : { reason: note.trim() } })
-  res.json({ user: publicUser(updated[0]) })
+  const result = await reviewVerification(req.params.userId, 'kyc_enhanced', approved, note, req.user)
+  if (result.error) return res.status(result.status).json({ error: result.error })
+  res.json({ user: publicUser(result.user) })
 })
 
 export default router

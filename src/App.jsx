@@ -8,6 +8,8 @@ import { NotificationProvider } from './context/NotificationContext.jsx'
 import { SupportProvider } from './context/SupportContext.jsx'
 import { AppProvider } from './context/AppContext.jsx'
 import { SettingsProvider } from './context/SettingsContext.jsx'
+import { LanguageProvider } from './context/LanguageContext.jsx'
+import LanguagePrompt from './components/LanguagePrompt.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Login from './pages/Login.jsx'
 import Signup from './pages/Signup.jsx'
@@ -38,6 +40,7 @@ const AdminGenerateClients = lazy(() => import('./pages/AdminGenerateClients.jsx
 const AdminBroadcast = lazy(() => import('./pages/AdminBroadcast.jsx'))
 const AdminBusinessSettings = lazy(() => import('./pages/AdminBusinessSettings.jsx'))
 const AdminAuditLog = lazy(() => import('./pages/AdminAuditLog.jsx'))
+const AdminCases = lazy(() => import('./pages/AdminCases.jsx'))
 const AdminEmailOutbox = lazy(() => import('./pages/AdminEmailOutbox.jsx'))
 const AdminSupportInbox = lazy(() => import('./pages/AdminSupportInbox.jsx'))
 const Terms = lazy(() => import('./pages/Terms.jsx'))
@@ -50,6 +53,7 @@ const TransactionHistory = lazy(() => import('./pages/TransactionHistory.jsx'))
 export default function App() {
   return (
     <SettingsProvider>
+      <LanguageProvider>
       <AuditProvider>
       <EmailProvider>
       <AuthProvider>
@@ -59,6 +63,7 @@ export default function App() {
         <BrowserRouter>
           <OtpHost />
           <CookieConsent />
+          <LanguagePrompt />
           <ErrorBoundary>
           <Suspense fallback={<div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>Loading…</div>}>
           <Routes>
@@ -94,6 +99,7 @@ export default function App() {
             <Route path="/admin/generate-clients" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminGenerateClients /></ProtectedRoute>} />
             <Route path="/admin/broadcast" element={<ProtectedRoute requireRole="admin" requirePermission="support"><AdminBroadcast /></ProtectedRoute>} />
             <Route path="/admin/business-settings" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminBusinessSettings /></ProtectedRoute>} />
+            <Route path="/admin/cases" element={<ProtectedRoute requireRole="admin" requirePermission="resolve"><AdminCases /></ProtectedRoute>} />
             <Route path="/admin/audit-log" element={<ProtectedRoute requireRole="admin"><AdminAuditLog /></ProtectedRoute>} />
             <Route path="/admin/email-outbox" element={<ProtectedRoute requireRole="admin" requirePermission="manageSettings"><AdminEmailOutbox /></ProtectedRoute>} />
             <Route path="/admin/support" element={<ProtectedRoute requireRole="admin" requirePermission="support"><AdminSupportInbox /></ProtectedRoute>} />
@@ -108,6 +114,7 @@ export default function App() {
       </AuthProvider>
       </EmailProvider>
       </AuditProvider>
+      </LanguageProvider>
     </SettingsProvider>
   )
 }

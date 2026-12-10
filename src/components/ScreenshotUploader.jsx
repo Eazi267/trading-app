@@ -29,7 +29,7 @@ export default function ScreenshotUploader({ images, onChange, label }) {
 
   return (
     <div>
-      {label && <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 6 }}>{label}</div>}
+      {label && <div className="u-fs-12_5_c-text-muted_mb-6">{label}</div>}
       {images.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
           {images.map((img, i) => (
@@ -59,8 +59,7 @@ export default function ScreenshotUploader({ images, onChange, label }) {
         type="file"
         accept="image/*"
         multiple
-        onChange={(e) => { handleFiles(e.target.files); e.target.value = '' }}
-        style={{ display: 'none' }}
+        onChange={(e) => { handleFiles(e.target.files); e.target.value = '' }} className="u-d-none"
       />
     </div>
   )

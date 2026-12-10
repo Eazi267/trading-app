@@ -22,11 +22,11 @@ export default function EvidenceImages({ txId, kind = 'proof', size = { maxWidth
     fetchEvidence(txId).then((r) => { if (alive) setImgs(r[kind] || []) })
     return () => { alive = false }
   }, [txId, kind])
-  if (imgs === null) return <span className="dz-muted" style={{ fontSize: 12 }}>Loading screenshots…</span>
+  if (imgs === null) return <span className="dz-muted u-fs-12">Loading screenshots…</span>
   return (
     <>
       {imgs.map((img, i) => (
-        <a key={i} href={img} target="_blank" rel="noreferrer" className="file-drop-preview" style={{ margin: 0 }}>
+        <a key={i} href={img} target="_blank" rel="noreferrer" className="file-drop-preview u-m-0">
           <img src={img} alt={`${alt} ${i + 1}`} loading="lazy" style={size} />
         </a>
       ))}

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import CopyButton from '../components/CopyButton.jsx'
-import { Link } from 'react-router-dom'
-import { LifeBuoy, Send, Search, CheckCircle2, RotateCcw, Receipt, ArrowLeft, Inbox } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { LifeBuoy, Send, Search, CheckCircle2, RotateCcw, Receipt, ArrowLeft, Inbox, Wrench } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { useSupport, CASE_CATEGORIES } from '../context/SupportContext.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
+import { hasPermission } from '../config/adminTiers.js'
+import { apiRequest } from '../api/client.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 
 function formatTime(iso) {
@@ -18,6 +21,11 @@ const STATUS_FILTERS = ['open', 'resolved', 'all']
 
 export default function AdminSupportInbox() {
   const { cases, sendCaseMessage, setCaseStatus, markCaseReadByAdmin } = useSupport()
+  const { currentUser } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const canResolve = hasPermission(currentUser, 'resolve')
+  const [fixes, setFixes] = useState([]) // case resolutions already asked for on the open case
   const isPhone = useMediaQuery('(max-width: 900px)')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('open')
@@ -35,6 +43,24 @@ export default function AdminSupportInbox() {
   const selected = cases.find((c) => c.id === selectedCaseId) || null
   const unreadCount = cases.filter((c) => c.unreadForAdmin).length
   const openCount = cases.filter((c) => c.status !== 'resolved').length
+
+  // A link with ?case=ID (from a notification or from Case Resolutions) opens that case, whatever its status.
+  const wantedCase = parseInt(searchParams.get('case'), 10)
+  useEffect(() => {
+    if (!Number.isInteger(wantedCase) || !cases.some((c) => c.id === wantedCase)) return
+    setStatusFilter('all')
+    setSelectedCaseId(wantedCase)
+    setShowThread(true)
+  }, [wantedCase, cases.length])
+
+  // The fixes asked for on the open case (only for admins who may use Case Resolutions).
+  useEffect(() => {
+    setFixes([])
+    if (!canResolve || !selectedCaseId) return
+    let alive = true
+    apiRequest(`/api/support-actions?caseId=${selectedCaseId}`).then((r) => { if (alive && r.actions) setFixes(r.actions) })
+    return () => { alive = false }
+  }, [selectedCaseId, canResolve, selected?.status])
 
   // Desktop shows the first case straight away. On a phone we wait for
   // a tap, so a case is never marked "read" without being opened.
@@ -81,7 +107,7 @@ export default function AdminSupportInbox() {
         <div className="ad-kpi"><span className="ad-kpi-ico"><CheckCircle2 size={18} /></span><span className="ad-kpi-label">Resolved</span><b className="ad-kpi-value">{cases.length - openCount}</b></div>
       </div>
 
-      <div className="sp-grid ib-grid">
+      <div className={'sp-grid ib-grid' + (isPhone && showThread ? ' sp-open' : '')}>
         {!listHidden && (
           <div className="dz-card sp-list">
             <div className="cl-tools">
@@ -91,7 +117,7 @@ export default function AdminSupportInbox() {
               </label>
               <div className="dz-ranges" role="tablist" aria-label="Status">
                 {STATUS_FILTERS.map((s) => (
-                  <button key={s} type="button" role="tab" aria-selected={statusFilter === s} className={'dz-range' + (statusFilter === s ? ' on' : '')} onClick={() => setStatusFilter(s)} style={{ textTransform: 'capitalize' }}>{s}</button>
+                  <button key={s} type="button" role="tab" aria-selected={statusFilter === s} className={'dz-range' + (statusFilter === s ? ' on' : '') + ' u-tt-capitalize'} onClick={() => setStatusFilter(s)}>{s}</button>
                 ))}
               </div>
             </div>
@@ -129,12 +155,26 @@ export default function AdminSupportInbox() {
                 <div className="dz-card-head sp-thread-head">
                   <div>
                     <h3>{selected.userName}</h3>
-                    <div className="dz-muted">{selected.subject} · Case #{selected.id} · {CASE_CATEGORIES[selected.category]}</div>
+                    <div className="dz-muted">{selected.subject} · {selected.ref || `Case #${selected.id}`} · {CASE_CATEGORIES[selected.category]}</div>
                   </div>
-                  <button className="dz-btn-o" onClick={() => setCaseStatus(selected.id, selected.status === 'resolved' ? 'open' : 'resolved')}>
-                    {selected.status === 'resolved' ? <><RotateCcw size={13} /> Reopen</> : <><CheckCircle2 size={13} /> Resolve</>}
-                  </button>
+                  <div className="ib-head-actions">
+                    {canResolve && <button type="button" className="dz-btn-o" onClick={() => navigate(`/admin/cases?client=${selected.userId}&case=${selected.id}`)}><Wrench size={13} /> Request a fix</button>}
+                    <button className="dz-btn-o" onClick={() => setCaseStatus(selected.id, selected.status === 'resolved' ? 'open' : 'resolved')}>
+                      {selected.status === 'resolved' ? <><RotateCcw size={13} /> Reopen</> : <><CheckCircle2 size={13} /> Resolve</>}
+                    </button>
+                  </div>
                 </div>
+
+                {fixes.length > 0 && (
+                  <div className="ib-fixes">
+                    <span className="dz-muted">Fixes asked for on this case:</span>
+                    {fixes.map((a) => (
+                      <Link key={a.id} to="/admin/cases" className={'dz-chip ad-link ib-fix ib-fix-' + a.status}>
+                        {a.summary} · {a.status === 'pending' ? 'waiting for approval' : a.status === 'executed' ? 'done' : a.status}
+                      </Link>
+                    ))}
+                  </div>
+                )}
 
                 <div className="ib-links">
                   <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link">Open client</Link>
@@ -155,7 +195,7 @@ export default function AdminSupportInbox() {
                   ))}
                 </div>
 
-                {error && <div className="form-error" style={{ margin: '0 0 12px' }}>{error}</div>}
+                {error && <div className="form-error u-m-0-0-12">{error}</div>}
 
                 <div className="chat-composer">
                   <textarea
@@ -164,7 +204,7 @@ export default function AdminSupportInbox() {
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
                     placeholder={`Reply to ${selected.userName}…`}
                   />
-                  <button className="btn-primary" style={{ padding: '0 18px', flex: 'none' }} onClick={handleSend} aria-label="Send reply">
+                  <button className="btn-primary u-p-0-18_flex-none" onClick={handleSend} aria-label="Send reply">
                     <Send size={15} />
                   </button>
                 </div>

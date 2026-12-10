@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "migrate": "node src/migrate.js"
+    "migrate": "node src/migrate.js",
+    "backup": "node backup.js",
+    "restore": "node restoreBackup.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -43,7 +43,7 @@ export default function VerifyEmail() {
             <>
               <h1 className="ve-title">Verify your email</h1>
               <p className="dz-muted">We emailed a 6-digit code to <strong>{currentUser.email}</strong>. It works for 15 minutes.</p>
-              {error && <div className="form-error" style={{ textAlign: 'left' }}>{error}</div>}
+              {error && <div className="form-error u-ta-left">{error}</div>}
               {info && <p className="st-ok">{info}</p>}
               <input className="ve-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-label="6-digit code" />
               <button className="btn-primary pg-start-btn" onClick={confirm} disabled={busy || !code.trim()}>Verify</button>

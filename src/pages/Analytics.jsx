@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useState } from 'react'
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
@@ -21,13 +22,14 @@ function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
 }
 
-const ALLOCATION_COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', '#a78bfa', '#fbbf24']
+const ALLOCATION_COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', 'var(--chart-4)', 'var(--chart-5)']
 
 function Pnl({ value, plus = true }) {
   return <span className={'mono ' + (value > 0 ? 'pnl-up' : value < 0 ? 'pnl-down' : '')}>{plus && value > 0 ? '+' : ''}{formatMoney(value)}</span>
 }
 
 export default function Analytics() {
+  const { t: tr } = useLanguage()
   const loading = useSkeleton(500)
   const { dataReady: _dataReady } = useApp()
   const { orders, transactions, sessions, getBalanceBreakdown } = useApp()
@@ -64,41 +66,41 @@ export default function Analytics() {
   const dayLabel = (ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
   return (
-    <Layout pageTitle="Analytics">
+    <Layout pageTitle={tr('Analytics')}>
       {!loading && _dataReady && (
         <PhoneAnalytics profit={profit} roi={roi} trade={trade} growth={growth} allocation={allocation} activity={activity} activityDays={activityDays} setActivityDays={setActivityDays} />
       )}
-      {(loading || !_dataReady) && <div className="pa"><div className="skeleton" style={{ height: 220 }} /></div>}
+      {(loading || !_dataReady) && <div className="pa"><div className="skeleton u-h-220" /></div>}
       <div className="an-desktop">
       <header className="dz-head">
-        <h1 className="dz-title">Analytics</h1>
-        <div className="dz-muted" style={{ maxWidth: 720 }}>
+        <h1 className="dz-title">{tr('Analytics')}</h1>
+        <div className="dz-muted u-maxw-720">
           Every number below is calculated from your real trade and transaction history — nothing here is a placeholder.
         </div>
       </header>
 
       {loading || !_dataReady ? (
         <div className="dz-grid">
-          <div className="dz-card dz-hero"><div className="skeleton" style={{ height: 300 }} /></div>
-          <div className="dz-side"><div className="dz-card"><div className="skeleton" style={{ height: 220 }} /></div></div>
+          <div className="dz-card dz-hero"><div className="skeleton u-h-300" /></div>
+          <div className="dz-side"><div className="dz-card"><div className="skeleton u-h-220" /></div></div>
         </div>
       ) : (
         <div className="dz-grid fade-in-up">
           <div className="dz-card dz-hero">
-            <div className="dz-label">Total profit, all time <span className="dz-chip">Settled results</span></div>
+            <div className="dz-label">{tr('Total profit, all time')} <span className="dz-chip">{tr('Settled results')}</span></div>
             <div className={'dz-bignum ' + (profit.allTime > 0 ? 'pnl-up' : profit.allTime < 0 ? 'pnl-down' : '')}>{(animatedAll >= 0 ? '+' : '') + formatMoney(animatedAll)}</div>
-            <div className="dz-muted">ROI on deposits: <strong className={roi > 0 ? 'pnl-up' : roi < 0 ? 'pnl-down' : ''}>{(roi >= 0 ? '+' : '') + roi.toFixed(1)}%</strong></div>
+            <div className="dz-muted">{tr('ROI on deposits:')} <strong className={roi > 0 ? 'pnl-up' : roi < 0 ? 'pnl-down' : ''}>{(roi >= 0 ? '+' : '') + roi.toFixed(1)}%</strong></div>
 
             <div className="an-periods">
-              <div><span className="dz-label">Today</span><Pnl value={profit.today} /></div>
-              <div><span className="dz-label">This week</span><Pnl value={profit.thisWeek} /></div>
-              <div><span className="dz-label">This month</span><Pnl value={profit.thisMonth} /></div>
+              <div><span className="dz-label">{tr('Today')}</span><Pnl value={profit.today} /></div>
+              <div><span className="dz-label">{tr('This week')}</span><Pnl value={profit.thisWeek} /></div>
+              <div><span className="dz-label">{tr('This month')}</span><Pnl value={profit.thisMonth} /></div>
             </div>
 
-            <div className="dz-label" style={{ marginTop: 18 }}>Account growth</div>
+            <div className="dz-label u-mt-18">{tr('Account growth')}</div>
             {growth.thin && (
               <div className="dz-note" role="status" style={{ margin: '8px 0 0' }}>
-                <Info size={14} /><span><strong>Not enough history yet.</strong> The flat line is your current balance and will move as activity is recorded.</span>
+                <Info size={14} /><span><strong>{tr('Not enough history yet.')}</strong> {tr('The flat line is your current balance and will move as activity is recorded.')}</span>
               </div>
             )}
             <div className="dz-chart" style={{ minHeight: 220 }}>
@@ -122,30 +124,30 @@ export default function Analytics() {
 
           <aside className="dz-side">
             <div className="dz-card">
-              <div className="dz-card-head"><h3>Trade performance</h3></div>
+              <div className="dz-card-head"><h3>{tr('Trade performance')}</h3></div>
               <div className="an-winrate">
                 <div className="an-ring" style={{ '--p': hasTrades ? trade.winRate : 0 }}>
                   <span className="mono">{hasTrades ? trade.winRate.toFixed(0) + '%' : '—'}</span>
                 </div>
                 <div>
                   <div className="dz-label">Win rate</div>
-                  <div className="dz-muted">{hasTrades ? `${trade.winningTrades} win${trade.winningTrades === 1 ? '' : 's'} · ${trade.losingTrades} loss${trade.losingTrades === 1 ? '' : 'es'}` : 'No closed trades yet'}</div>
+                  <div className="dz-muted">{hasTrades ? `${trade.winningTrades} win${trade.winningTrades === 1 ? '' : 's'} · ${trade.losingTrades} loss${trade.losingTrades === 1 ? '' : 'es'}` : tr('No closed trades yet')}</div>
                 </div>
               </div>
               <div className="dz-stats" style={{ padding: 0 }}>
-                <div><span className="dz-label">Total trades</span><strong className="mono">{trade.totalTrades}</strong></div>
-                <div><span className="dz-label">Average trade</span><strong><Pnl value={trade.averageTrade} /></strong></div>
-                <div><span className="dz-label">Largest win</span><strong className={'mono ' + (trade.largestWin > 0 ? 'pnl-up' : '')}>{formatMoney(trade.largestWin)}</strong></div>
-                <div><span className="dz-label">Largest loss</span><strong className={'mono ' + (trade.largestLoss < 0 ? 'pnl-down' : '')}>{formatMoney(trade.largestLoss)}</strong></div>
+                <div><span className="dz-label">{tr('Total trades')}</span><strong className="mono">{trade.totalTrades}</strong></div>
+                <div><span className="dz-label">{tr('Average trade')}</span><strong><Pnl value={trade.averageTrade} /></strong></div>
+                <div><span className="dz-label">{tr('Largest win')}</span><strong className={'mono ' + (trade.largestWin > 0 ? 'pnl-up' : '')}>{formatMoney(trade.largestWin)}</strong></div>
+                <div><span className="dz-label">{tr('Largest loss')}</span><strong className={'mono ' + (trade.largestLoss < 0 ? 'pnl-down' : '')}>{formatMoney(trade.largestLoss)}</strong></div>
               </div>
             </div>
           </aside>
         </div>
       )}
 
-      <div className="dz-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div className="dz-row u-grid-template-column-1fr-1fr">
         <div className="dz-card">
-          <div className="dz-card-head"><h3>Win vs loss ratio</h3></div>
+          <div className="dz-card-head"><h3>{tr('Win vs loss ratio')}</h3></div>
           {hasTrades ? (
             <div className="an-donut">
               <ResponsiveContainer width="55%" height={170}>
@@ -158,17 +160,17 @@ export default function Analytics() {
                 </PieChart>
               </ResponsiveContainer>
               <div className="mini-donut-legend">
-                <div className="mini-donut-legend-item"><span className="mini-donut-swatch" style={{ background: 'var(--success)' }} /> Wins ({trade.winningTrades})</div>
-                <div className="mini-donut-legend-item"><span className="mini-donut-swatch" style={{ background: 'var(--danger)' }} /> Losses ({trade.losingTrades})</div>
+                <div className="mini-donut-legend-item"><span className="mini-donut-swatch u-bg-success" /> Wins ({trade.winningTrades})</div>
+                <div className="mini-donut-legend-item"><span className="mini-donut-swatch u-bg-danger" /> Losses ({trade.losingTrades})</div>
               </div>
             </div>
           ) : (
-            <div className="dz-empty">No closed trades yet.</div>
+            <div className="dz-empty">{tr('No closed trades yet.')}</div>
           )}
         </div>
 
         <div className="dz-card">
-          <div className="dz-card-head"><h3>Asset allocation (open exposure)</h3></div>
+          <div className="dz-card-head"><h3>{tr('Asset allocation (open exposure)')}</h3></div>
           {hasAllocation ? (
             <div className="an-donut">
               <ResponsiveContainer width="55%" height={170}>

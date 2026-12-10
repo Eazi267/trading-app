@@ -49,7 +49,7 @@ export default function PortfolioPerformance({ transactions, userId, total, avai
   const domain = [Math.max(0, lo - pad), hi + pad]
 
   return (
-    <div className="glass-card perf-card" style={{ marginBottom: 20 }}>
+    <div className="glass-card perf-card u-mb-20">
       <div className="panel-head">
         <h3>Portfolio performance</h3>
         <span className="perf-chip">Settled balance · from your records</span>

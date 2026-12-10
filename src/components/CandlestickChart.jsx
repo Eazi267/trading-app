@@ -85,7 +85,7 @@ export default function CandlestickChart({ candles, height = 320, intervalMs = 1
     <div ref={wrapRef} style={{ position: 'relative', touchAction: 'pan-y' }} onMouseMove={onMove} onMouseLeave={() => setHover(null)} onTouchStart={onMove} onTouchMove={onMove} onTouchEnd={() => setHover(null)}>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block' }} role="img" aria-label="Candlestick price chart">
         {/* readout */}
-        <text x={2} y={14} fontSize={11} style={{ fill: 'var(--text-muted)' }}>
+        <text x={2} y={14} fontSize={11} className="u-fill-text-muted">
           {formatClock(hc.ts, intervalMs)}
           <tspan dx={8}>O</tspan><tspan style={{ fill: hcUp ? 'var(--success)' : 'var(--danger)' }} dx={3}>{fmt(hc.open)}</tspan>
           <tspan dx={8}>H</tspan><tspan style={{ fill: hcUp ? 'var(--success)' : 'var(--danger)' }} dx={3}>{fmt(hc.high)}</tspan>
@@ -98,7 +98,7 @@ export default function CandlestickChart({ candles, height = 320, intervalMs = 1
         {ticks.map((t) => (
           <g key={t}>
             <line x1={0} x2={plotW} y1={crisp(y(t))} y2={crisp(y(t))} stroke="var(--border)" strokeOpacity={0.55} strokeWidth={1} />
-            <text x={plotW + 8} y={y(t) + 4} fontSize={10.5} style={{ fill: 'var(--text-muted)' }}>{fmt(t)}</text>
+            <text x={plotW + 8} y={y(t) + 4} fontSize={10.5} className="u-fill-text-muted">{fmt(t)}</text>
           </g>
         ))}
         {timeLabels.map(({ c, i }) => {
@@ -106,7 +106,7 @@ export default function CandlestickChart({ candles, height = 320, intervalMs = 1
           return (
             <g key={c.ts}>
               <line x1={crisp(x)} x2={crisp(x)} y1={topPad} y2={height - botPad} stroke="var(--border)" strokeOpacity={0.3} strokeWidth={1} />
-              <text x={x} y={height - 6} fontSize={10} textAnchor="middle" style={{ fill: 'var(--text-muted)' }}>{formatClock(c.ts, intervalMs)}</text>
+              <text x={x} y={height - 6} fontSize={10} textAnchor="middle" className="u-fill-text-muted">{formatClock(c.ts, intervalMs)}</text>
             </g>
           )
         })}

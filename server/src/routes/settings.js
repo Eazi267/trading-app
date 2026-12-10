@@ -3,6 +3,7 @@ import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 import { MAX_SIGNUP_BONUS } from '../utils/signupBonus.js'
+import { checkFirstDepositConfig } from '../utils/depositBonuses.js'
 import { ALL_TIERS, DEFAULT_TIERS, DEFAULT_VIP_TIERS, normalizeTierLists, packTiersForStorage, setTierConfig } from '../config/tiers.js'
 
 const router = Router()
@@ -57,6 +58,27 @@ router.put('/', requireAuth, requirePermission('manageSettings'), async (req, re
     const amount = updates.signupBonusAmount
     if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_SIGNUP_BONUS) {
       return res.status(400).json({ error: `Signup bonus must be a number between 0 and ${MAX_SIGNUP_BONUS.toLocaleString()}.` })
+    }
+  }
+
+  // Signup bonus mode (Stage 41): 'fixed' pays a set amount at signup; 'first_deposit_percent' pays a percentage of
+  // the client's first approved deposit instead. Its rules are checked and stored in cleaned form, and turning the
+  // percentage mode on without valid rules is refused rather than silently paying nothing.
+  if ('signupBonusMode' in updates && !['fixed', 'first_deposit_percent'].includes(updates.signupBonusMode)) {
+    return res.status(400).json({ error: 'Choose a fixed amount or a percentage of the first deposit.' })
+  }
+  if ('firstDepositBonus' in updates) {
+    const checked = checkFirstDepositConfig(updates.firstDepositBonus)
+    if (checked.error) return res.status(400).json({ error: checked.error })
+    updates.firstDepositBonus = checked.value
+  }
+  {
+    const mode = 'signupBonusMode' in updates ? updates.signupBonusMode : currentData.signupBonusMode
+    const enabled = 'signupBonusEnabled' in updates ? updates.signupBonusEnabled : currentData.signupBonusEnabled
+    if (enabled === true && mode === 'first_deposit_percent') {
+      const config = 'firstDepositBonus' in updates ? updates.firstDepositBonus : currentData.firstDepositBonus
+      const checked = checkFirstDepositConfig(config)
+      if (checked.error) return res.status(400).json({ error: checked.error })
     }
   }
 

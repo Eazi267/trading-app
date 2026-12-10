@@ -1,10 +1,9 @@
 @import './shell.css';
 @import './dash.css';
 @import './auth.css';
-@import './mobile.css';
 @import './nav.css';
-@import './phone.css';
-@import './phonehome.css';
+@import './mobile.css';
+@import './utilities.css';
 
 /* =============================================================
    Pulse redesign — Stage 1: design tokens

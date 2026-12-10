@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PiggyBank, Lock, Unlock, Receipt, Tag, Clock, Clock3, TrendingUp, TrendingDown, ArrowRight, X as XIcon } from 'lucide-react'
+import { PiggyBank, Lock, Receipt, Tag, Clock, Clock3, TrendingUp, TrendingDown, ArrowRight, X as XIcon } from 'lucide-react'
 import { PhoneTabs } from '../components/PhoneKit.jsx'
+import { useLanguage } from '../context/LanguageContext.jsx'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
+import { BonusLockStatus } from '../components/BonusOffers.jsx'
 import { useApp, getFeeOwedAmount } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
@@ -36,8 +38,9 @@ function formatTimeLeft(iso) {
 }
 
 export default function Balance() {
+  const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
-  const { transactions, getBalanceBreakdown, getSessionsForUser, sessionCurrentValue, getOutstandingFees } = useApp()
+  const { transactions, getBalanceBreakdown, getSessionsForUser, sessionCurrentValue, getOutstandingFees, bonusLocks } = useApp()
   const { settings } = useSettings()
   const navigate = useNavigate()
   const [ptab, setPtab] = useState('overview') // phone section
@@ -50,7 +53,7 @@ export default function Balance() {
     )
   }
 
-  const { total: certifiedTotal, totalWithAwaiting: total, awaiting, available, pending, pendingSessionSettlements, pendingCappedProfit, sessionBalance, outstandingFees } = getBalanceBreakdown(currentUser.id)
+  const { total: certifiedTotal, totalWithAwaiting: total, awaiting, available, pending, pendingSessionSettlements, pendingCappedProfit, sessionBalance, outstandingFees, lockedBonus, withdrawable } = getBalanceBreakdown(currentUser.id)
   const displayCurrency = resolveDisplayCurrency(currentUser, settings.currencyCode)
   const mySessions = getSessionsForUser(currentUser.id)
   const outstandingFeeList = getOutstandingFees(currentUser.id)
@@ -67,14 +70,14 @@ export default function Balance() {
   return (
     <Layout pageTitle="Balance">
       <header className="dz-head">
-        <h1 className="dz-title">Balance</h1>
-        <div className="dz-muted">Your balance updates automatically as investments close and transactions are processed.</div>
+        <h1 className="dz-title">{tr('Balance')}</h1>
+        <div className="dz-muted">{tr('Your balance updates automatically as investments close and transactions are processed.')}</div>
       </header>
 
-      <PhoneTabs label="Balance sections" value={ptab} onChange={setPtab} options={[{ id: 'overview', label: 'Overview' }, { id: 'history', label: 'Investments', count: mySessions.length }]} />
+      <PhoneTabs label="Balance sections" value={ptab} onChange={setPtab} options={[{ id: 'overview', label: tr('Overview') }, { id: 'history', label: tr('Investments'), count: mySessions.length }]} />
       <div className={'dz-grid pk-sec' + (ptab === 'overview' ? ' on' : '')}>
         <div className="dz-card dz-hero pg-balance">
-          <div className="dz-label"><PiggyBank size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Total balance</div>
+          <div className="dz-label"><PiggyBank size={13} style={{ marginRight: 6, verticalAlign: -2 }} />{tr('Total balance')}</div>
           <div className="dz-bignum">{formatMoney(total)}</div>
           {displayCurrency.code !== 'USD' && <div className="dz-muted">≈ {formatCurrency(total, displayCurrency.code)}</div>}
 
@@ -94,22 +97,39 @@ export default function Balance() {
                   <span className="pg-split-await" style={{ width: `${pctAwaiting}%` }} />
                 </div>
                 <div className="pg-split-legend">
-                  <div><i className="pg-dot free" /><span className="dz-label">Available</span><strong className="mono">{formatMoney(available)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(available, displayCurrency.code)}</em>}</div>
-                  <div><i className="pg-dot locked" /><span className="dz-label"><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />Pending in sessions</span><strong className="mono">{formatMoney(pending)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(pending, displayCurrency.code)}</em>}</div>
+                  <div><i className="pg-dot free" /><span className="dz-label">{tr('Available')}</span><strong className="mono">{formatMoney(available)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(available, displayCurrency.code)}</em>}</div>
+                  <div><i className="pg-dot locked" /><span className="dz-label"><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />{tr('Pending in sessions')}</span><strong className="mono">{formatMoney(pending)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(pending, displayCurrency.code)}</em>}</div>
                   {awaiting > 0 && (
-                    <div><i className="pg-dot await" /><span className="dz-label"><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />Awaiting certification</span><strong className="mono">{formatMoney(awaiting)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(awaiting, displayCurrency.code)}</em>}</div>
+                    <div><i className="pg-dot await" /><span className="dz-label"><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />{tr('Awaiting certification')}</span><strong className="mono">{formatMoney(awaiting)}</strong>{displayCurrency.code !== 'USD' && <em>≈ {formatCurrency(awaiting, displayCurrency.code)}</em>}</div>
                   )}
                 </div>
+                {lockedBonus > 0 && (
+                  <div className="bo-box u-mt-14">
+                    <div className="bo-head"><Lock size={14} /> {tr('Locked bonus')}</div>
+                    <div className="bo-sub">
+                      <span>{tr('Withdrawable now')} <b className="mono">{formatMoney(withdrawable)}</b></span>
+                      <span>{tr('Locked bonus')} <b className="mono">{formatMoney(lockedBonus)}</b></span>
+                    </div>
+                    <p className="bo-note">{tr('You can trade with your bonus. It can be withdrawn once its lock ends.')}</p>
+                    {bonusLocks.items.filter((i) => i.locked).map((i) => (
+                      <div key={i.transactionId} className="bo-lockrow">
+                        <strong className="mono">{formatMoney(i.amount)}</strong>
+                        <span>{i.type === 'event_bonus' ? tr('Event bonus') : tr('First-deposit bonus')}</span>
+                        <BonusLockStatus item={i} />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </>
             )
           })()}
           {awaiting > 0 && (
-            <p className="dz-muted" style={{ marginTop: 14 }}>
+            <p className="dz-muted u-mt-14">
               Awaiting-certification funds are part of your total but are locked. They become available once your account manager certifies them{pendingCappedProfit > 0 ? ' (and any release fee is paid)' : ''}.
             </p>
           )}
           {pending > 0 && (
-            <p className="dz-muted" style={{ marginTop: 14 }}>
+            <p className="dz-muted u-mt-14">
               Pending balance is committed to active sessions and isn't available to withdraw until those sessions close.
             </p>
           )}
@@ -118,14 +138,14 @@ export default function Balance() {
         <aside className="dz-side">
           <div className="dz-card">
             <div className="dz-actions">
-              <Link to="/transactions?tab=deposit" className="btn-primary dz-btn">Deposit</Link>
-              <Link to="/transactions?tab=withdraw" className="dz-btn dz-btn-o">Withdraw</Link>
-              <Link to="/sessions" className="dz-btn dz-btn-o">Invest</Link>
+              <Link to="/transactions?tab=deposit" className="btn-primary dz-btn">{tr('Deposit')}</Link>
+              <Link to="/transactions?tab=withdraw" className="dz-btn dz-btn-o">{tr('Withdraw')}</Link>
+              <Link to="/sessions" className="dz-btn dz-btn-o">{tr('Invest')}</Link>
             </div>
           </div>
           {sessionBalance !== 0 && (
-            <div className="dz-card" style={{ borderColor: 'var(--accent)' }}>
-              <div className="dz-label"><Clock size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Session balance (awaiting certification)</div>
+            <div className="dz-card u-border-color-accent">
+              <div className="dz-label"><Clock size={13} style={{ marginRight: 6, verticalAlign: -2 }} />{tr('Session balance (awaiting certification)')}</div>
               <div className={'dz-num mono ' + (sessionBalance >= 0 ? 'pnl-up' : 'pnl-down')}>
                 {sessionBalance >= 0 ? '+' : ''}{formatMoney(sessionBalance)}
               </div>
@@ -135,8 +155,8 @@ export default function Balance() {
             </div>
           )}
           {outstandingFees > 0 && (
-            <div className="dz-card" style={{ borderColor: 'var(--danger)' }}>
-              <div className="dz-label"><Receipt size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Fee balance</div>
+            <div className="dz-card u-border-color-danger">
+              <div className="dz-label"><Receipt size={13} style={{ marginRight: 6, verticalAlign: -2 }} />{tr('Fee balance')}</div>
               <div className="dz-num mono pnl-down">-{formatMoney(outstandingFees)}</div>
               {displayCurrency.code !== 'USD' && (
                 <div className="dz-muted">≈ -{formatCurrency(outstandingFees, displayCurrency.code)}</div>
@@ -161,12 +181,12 @@ export default function Balance() {
       )}
 
       {outstandingFeeList.length > 0 && (
-        <div className={'dz-card pk-sec' + (ptab === 'overview' ? ' on' : '')} style={{ marginBottom: 16, borderColor: 'var(--danger)' }}>
+        <div className={'dz-card pk-sec' + (ptab === 'overview' ? ' on' : '') + ' u-mb-16_border-color-danger'}>
           <div className="dz-card-head"><h3>Fee Balance — {formatMoney(outstandingFees)} owed</h3></div>
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '0 20px', marginTop: -6, marginBottom: 12 }}>
             Fees are separate from your main balance.
           </p>
-          <div style={{ padding: 16 }} className="stagger-in">
+          <div className="stagger-in u-p-16">
             {outstandingFeeList.map((fee) => {
               const owed = getFeeOwedAmount(fee)
               const discounted = owed < fee.amount - (fee.amountPaid || 0)
@@ -175,13 +195,13 @@ export default function Balance() {
                 <div key={fee.id} className="entity-card entity-card-accent-loss">
                   <div className="icon-badge"><Receipt size={17} /></div>
                   <div className="entity-card-body">
-                    <div className="entity-card-title">{fee.note || 'Fee'}</div>
+                    <div className="entity-card-title">{fee.note || tr('Fee')}</div>
                     <div className="entity-card-meta"><span>{formatDate(fee.date)}</span></div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="pnl-down" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 15, fontWeight: 600 }}>
+                  <div className="u-ta-right">
+                    <div className="pnl-down mono-inline u-fs-15_fw-600">
                       {discounted && (
-                        <span style={{ textDecoration: 'line-through', opacity: 0.5, marginRight: 6, fontWeight: 400 }}>
+                        <span className="u-x1hnikr">
                           {formatMoney(fee.amount - (fee.amountPaid || 0))}
                         </span>
                       )}
@@ -193,7 +213,7 @@ export default function Balance() {
                       </div>
                     )}
                     {fee.amountPaid > 0 && (
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{formatMoney(fee.amountPaid)} already paid</div>
+                      <div className="u-fs-11_c-text-muted_mt-2">{formatMoney(fee.amountPaid)} already paid</div>
                     )}
                   </div>
                 </div>
@@ -207,10 +227,10 @@ export default function Balance() {
               onClick={() => navigate(`/transactions?fee=1&amount=${totalOwed.toFixed(2)}`)}
               disabled={hasPendingFeePayment}
             >
-              {hasPendingFeePayment ? 'Awaiting approval' : 'Pay this fee'}
+              {hasPendingFeePayment ? tr('Awaiting approval') : tr('Pay this fee')}
             </button>
           </div>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', padding: '0 20px 16px' }}>
+          <p className="u-fs-12_c-text-muted_p-0-20-16">
             Takes you to the Deposit page to pick how you're sending it — needs admin approval, same as any deposit, before it actually clears anything.
           </p>
         </div>
@@ -218,13 +238,13 @@ export default function Balance() {
 
       <div className={'dz-card pk-sec' + (ptab === 'history' ? ' on' : '')}>
         <div className="dz-card-head">
-          <h3>Investment history</h3>
-          <Link to="/sessions">Start an investment <ArrowRight size={12} /></Link>
+          <h3>{tr('Investment history')}</h3>
+          <Link to="/sessions">{tr('Start an investment')} <ArrowRight size={12} /></Link>
         </div>
         {mySessions.length === 0 ? (
-          <div className="dz-empty">No sessions yet — start one to see it here.</div>
+          <div className="dz-empty">{tr('No sessions yet — start one to see it here.')}</div>
         ) : (
-          <div style={{ padding: 16 }}>
+          <div className="u-p-16">
             {mySessions.map((s) => {
               const tier = getTier(s.tierId)
               const isAwaiting = s.status === 'awaiting_start'
@@ -253,15 +273,15 @@ export default function Balance() {
                         {isAwaiting ? 'awaiting start' : s.status}
                       </span>
                       {!isAwaiting && !isCancelled && <span>{s.leverage}x leverage</span>}
-                      {awaitingCertification && <span style={{ color: 'var(--accent-bright)' }}>Awaiting certification</span>}
+                      {awaitingCertification && <span className="u-c-accent-bright">{tr('Awaiting certification')}</span>}
                       {wasCapped && <span>Tier cap reached — extra {formatMoney(s.excessPending || (s.rawPnl - s.payout))} pending review</span>}
                     </div>
                   </div>
-                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 16, flex: 'none' }} className={isAwaiting || isCancelled ? undefined : (isProfitLike ? 'pnl-up' : 'pnl-down')}>
+                  <div className={`mono-inline ${(isAwaiting || isCancelled ? undefined : (isProfitLike ? 'pnl-up' : 'pnl-down')) ?? ''} u-fs-16_flex-none`}>
                     {isCancelled
-                      ? <span style={{ color: 'var(--text-muted)', fontFamily: 'inherit', fontSize: 12.5 }}>Released</span>
+                      ? <span className="u-c-text-muted_ff-inherit_fs-12_5">{tr('Released')}</span>
                       : isAwaiting
-                      ? <span style={{ color: 'var(--text-muted)', fontFamily: 'inherit', fontSize: 12.5 }}>{s.durationDays}d pending</span>
+                      ? <span className="u-c-text-muted_ff-inherit_fs-12_5">{s.durationDays}d pending</span>
                       : s.status === 'active'
                       ? <>{livePnl >= 0 ? '+' : ''}{formatMoney(livePnl)}</>
                       : <>{s.payout >= 0 ? '+' : ''}{formatMoney(s.payout)}</>

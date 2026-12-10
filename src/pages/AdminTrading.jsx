@@ -124,7 +124,8 @@ export default function AdminTrading() {
   const effectivePrices = selectedSession ? getEffectivePricesForSession(selectedSession.id) : prices
   const price = effectivePrices[tradeSymbol]
   const marketPrice = prices[tradeSymbol]
-  const scenario = selectedSession ? sessionScenarios[selectedSession.id] : null
+  const scenarioMap = selectedSession ? (sessionScenarios[selectedSession.id] || {}) : {}
+  const scenarioList = Object.entries(scenarioMap)
   const priceDiffers = price != null && marketPrice != null && Math.abs(price - marketPrice) > 1e-9
   const symbolSource = priceSources?.[tradeSymbol] || (REAL_SYMBOLS.includes(tradeSymbol) ? 'live' : 'simulated')
   const isRealSymbol = symbolSource !== 'simulated'
@@ -283,8 +284,8 @@ export default function AdminTrading() {
     <div className="tm-order-body">
       <div className="tm-note" style={{ marginTop: -2 }}>
         {bulkActive
-          ? <>Trading in <strong style={{ color: 'var(--text)' }}>{pickedSessions.length} sessions</strong> at once</>
-          : <>Trading for <strong style={{ color: 'var(--text)' }}>{ownerName}</strong> · {tier?.name || selectedSession.tierId}</>}
+          ? <>Trading in <strong className="u-c-text">{pickedSessions.length} sessions</strong> at once</>
+          : <>Trading for <strong className="u-c-text">{ownerName}</strong> · {tier?.name || selectedSession.tierId}</>}
       </div>
 
       <div className="tm-side-toggle">
@@ -298,7 +299,7 @@ export default function AdminTrading() {
 
       <div className="tm-field">
         <label><span>Price</span><span>{tradeSymbol}</span></label>
-        <div className="tm-input" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{formatPrice(bulkActive ? marketPrice : price)} <span className="tm-note">(live feed price, set by the server)</span></div>
+        <div className="tm-input mono-inline" >{formatPrice(bulkActive ? marketPrice : price)} <span className="tm-note">(live feed price, set by the server)</span></div>
       </div>
 
       {bulkActive ? (
@@ -427,7 +428,7 @@ export default function AdminTrading() {
           <div className="tm-pair">{tradeSymbol}<small>{sourceChip}</small></div>
           <div>
             <div className="tm-price">{formatPrice(price)}</div>
-            {priceDiffers && <div className="tm-note">Market feed: {formatPrice(marketPrice)} (this session uses a scenario price)</div>}
+            {priceDiffers && <div className="tm-note">Market feed: {formatPrice(marketPrice)} (this session uses a modelled price)</div>}
           </div>
           <div className="tm-stat"><span>Change (this view)</span><b className={changePercent >= 0 ? 'tm-up' : 'tm-down'}>{changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%</b></div>
           <div className="tm-stat"><span>Recent high</span><b>{formatPrice(high)}</b></div>
@@ -440,10 +441,10 @@ export default function AdminTrading() {
             <div className="tm-sessions-head">
               <h3>Active sessions ({filteredSessions.length})</h3>
               <span className="tm-head-actions">
-                <button className={'tm-mini' + (multi ? ' solid' : '')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={toggleMulti} aria-pressed={multi}>
+                <button className={'tm-mini' + (multi ? ' solid' : '') + ' u-d-inline-flex_ai-center_gap-5'} onClick={toggleMulti} aria-pressed={multi}>
                   <Layers size={13} /> {multi ? 'Done selecting' : 'Select several'}
                 </button>
-                <button className="tm-mini solid" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => setShowStartSession(!showStartSession)}>
+                <button className="tm-mini solid u-d-inline-flex_ai-center_gap-5" onClick={() => setShowStartSession(!showStartSession)}>
                   <Plus size={13} /> Start
                 </button>
               </span>
@@ -529,7 +530,7 @@ export default function AdminTrading() {
           <section className="tm-center">
             <div className="panel">
               <div className="tm-toolbar">
-                <span>{tradeSymbol} · market feed{priceDiffers ? ' (scenario prices apply to the selected session)' : ''}</span>
+                <span>{tradeSymbol} · market feed{priceDiffers ? ' (modelled prices apply to the selected session)' : ''}</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   Candle size
                   <span className="tm-seg">
@@ -578,7 +579,7 @@ export default function AdminTrading() {
                                 <td className="n">{formatPrice(p.entryPrice)}</td>
                                 <td className="n">{formatPrice(effectivePrices[p.symbol])}</td>
                                 <td className={'n ' + (up ? 'tm-up' : 'tm-down')}>{up ? '+' : ''}{formatMoney(livePnl)}</td>
-                                <td style={{ textAlign: 'right' }}>
+                                <td className="u-ta-right">
                                   {closingId === p.id ? (
                                     <span style={{ display: 'inline-flex', gap: 6 }}>
                                       <button className="tm-mini danger" disabled={busy} onClick={() => handleClosePosition(p.id)}>Confirm close</button>
@@ -626,15 +627,17 @@ export default function AdminTrading() {
                 )
               ) : (
                 <div className="tm-session-info">
-                  {scenario && (
-                    <div className="tm-banner">
-                      <Activity size={14} />
-                      <span>
-                        <strong>Scenario active:</strong>
-                        {scenario.reset
-                          ? ` Resetting (${scenario.reset.level}) — returning to real market price.`
-                          : ` ${scenario.mode} · strength ${scenario.strength} · volatility ${scenario.volatility} · ${scenario.speed}x speed.`}
-                      </span>
+                  {scenarioList.length > 0 && (
+                    <div className="tm-banner" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                      <span><Activity size={14} /> <strong>Modelled pricing active on {scenarioList.length} symbol{scenarioList.length > 1 ? 's' : ''}</strong></span>
+                      {scenarioList.map(([sym, sc]) => (
+                        <span key={sym} className="u-fs-12">
+                          <strong>{sym}:</strong>{' '}
+                          {sc.reset
+                            ? `returning to market (${sc.reset.level})`
+                            : `${{ bullish: 'upward bias', bearish: 'downward bias', neutral: 'no bias' }[sc.mode]} · intensity ${sc.strength} · variance ${sc.volatility} · ${sc.speed}x update rate`}
+                        </span>
+                      ))}
                     </div>
                   )}
                   <div className="tm-cards">
@@ -643,16 +646,16 @@ export default function AdminTrading() {
                     <div className="tm-card"><span>Live session value</span><b>{formatMoney(sessionCurrentValue(selectedSession))}</b></div>
                     <div className="tm-card">
                       <span>Time left</span><b>{formatTimeLeft(selectedSession.expiresAt)}</b>
-                      <div className="progress-track" style={{ marginTop: 8 }}><div className="progress-fill" style={{ width: `${sessionProgress(selectedSession)}%` }} /></div>
+                      <div className="progress-track u-mt-8"><div className="progress-fill" style={{ width: `${sessionProgress(selectedSession)}%` }} /></div>
                     </div>
                   </div>
                   <div>
-                    <div className="tm-note" style={{ marginBottom: 6 }}>
+                    <div className="tm-note u-mb-6">
                       Leverage — currently {selectedSession.leverage}x
                       {tier ? ` (range ${tier.leverageRange.min}x–${tier.leverageRange.max}x for ${tier.name})` : ''}. Only affects positions opened from now on.
                     </div>
-                    {leverageError && <div className="form-error" style={{ marginBottom: 8 }}>{leverageError}</div>}
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {leverageError && <div className="form-error u-mb-8">{leverageError}</div>}
+                    <div className="u-d-flex_gap-8_wrap-wrap">
                       <input className="tm-input" style={{ maxWidth: 180 }} type="number" value={leverageInput} onChange={(e) => setLeverageInput(e.target.value)} placeholder="New leverage (x)" />
                       <button className="tm-mini solid" onClick={handleSetLeverage}>Apply</button>
                     </div>

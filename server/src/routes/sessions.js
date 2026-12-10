@@ -5,7 +5,7 @@ import { logAudit } from '../utils/auditLog.js'
 import { getTier, clampLeverage, clampDuration } from '../config/tiers.js'
 import { hasPermission } from '../config/adminTiers.js'
 import { getAvailableBalance } from '../utils/balance.js'
-import { getCurrentPrices } from '../services/priceEngine.js'
+import { getPricesForSession } from '../services/scenarioEngine.js'
 import { positionEquity, sessionCurrentValue, settleSession } from '../utils/sessions.js'
 import { notify } from '../utils/notifications.js'
 import { requireOtp } from '../middleware/otp.js'
@@ -54,8 +54,8 @@ function publicPosition(row, currentPrices) {
 // AND its still-open positions, so the frontend gets everything it
 // needs to render a session in one request instead of N+1.
 async function withLiveValueAndPositions(rows) {
-  const currentPrices = getCurrentPrices()
   return Promise.all(rows.map(async (s) => {
+    const currentPrices = getPricesForSession(s.id)
     const { rows: positions } = await pool.query('SELECT * FROM positions WHERE session_id = $1 AND closed_at IS NULL ORDER BY opened_at', [s.id])
     const liveValue = s.status === 'active' ? await sessionCurrentValue(s, positions, currentPrices) : null
     return { ...publicSession(s, liveValue), positions: positions.map((p) => publicPosition(p, currentPrices)) }
@@ -244,7 +244,7 @@ router.get('/mine', requireAuth, async (req, res) => {
 router.get('/:id', requireAuth, async (req, res) => {
   const session = await loadOwnedOrAdminSession(req, res)
   if (!session) return
-  const currentPrices = getCurrentPrices()
+  const currentPrices = getPricesForSession(session.id)
   const { rows: positions } = await pool.query('SELECT * FROM positions WHERE session_id = $1 ORDER BY opened_at DESC', [session.id])
   const liveValue = session.status === 'active'
     ? await sessionCurrentValue(session, positions.filter((p) => !p.closed_at), currentPrices)
@@ -288,7 +288,8 @@ router.post('/:id/positions', requireAuth, requirePermission('trade'), async (re
   if (!session || session.status !== 'active') return res.status(400).json({ error: 'Session is not active.' })
   if (!['long', 'short'].includes(direction)) return res.status(400).json({ error: 'Invalid direction.' })
 
-  const price = getCurrentPrices()[symbol]
+  const sessionPrices = getPricesForSession(session.id)
+  const price = sessionPrices[symbol]
   const numMargin = Number(marginAmount)
   if (!price) return res.status(400).json({ error: 'Unknown symbol.' })
   if (!Number.isFinite(numMargin) || numMargin <= 0) return res.status(400).json({ error: 'Enter a margin amount above zero.' })
@@ -309,7 +310,7 @@ router.post('/:id/positions', requireAuth, requirePermission('trade'), async (re
   })
   await notify(session.user_id, 'trade_opened', 'Trade opened', `${symbol} ${direction === 'short' ? 'short' : 'long'} position opened — $${numMargin.toFixed(2)} margin at ${session.leverage}x.`, { sessionId: session.id, symbol, direction, marginAmount: numMargin })
 
-  res.status(201).json({ position: publicPosition(posRows[0], getCurrentPrices()) })
+  res.status(201).json({ position: publicPosition(posRows[0], sessionPrices) })
 })
 
 // ADMIN-ONLY: closes one open position. Its full equity (margin +/-
@@ -326,7 +327,7 @@ router.post('/:id/positions/:positionId/close', requireAuth, requirePermission('
   const position = posRows[0]
   if (!position) return res.status(404).json({ error: 'Open position not found.' })
 
-  const currentPrices = getCurrentPrices()
+  const currentPrices = getPricesForSession(session.id)
   const equity = positionEquity(position, currentPrices)
   const pnl = equity - Number(position.margin_amount)
 

@@ -73,7 +73,7 @@ export default function AdminAccounts() {
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search admins…" />
               </label>
             </div>
-            {listError && <div className="form-error" style={{ marginBottom: 12 }}>{listError}</div>}
+            {listError && <div className="form-error u-mb-12">{listError}</div>}
             {filtered.length === 0 ? (
               <div className="dz-empty">{admins.length === 0 ? 'No admin accounts yet.' : 'No admins match this search.'}</div>
             ) : (
@@ -108,8 +108,8 @@ export default function AdminAccounts() {
         <aside className="dz-side">
           <div className={'dz-card' + on('new')}>
             <div className="dz-card-head"><h3><UserPlus size={15} className="st-ico" />New admin account</h3></div>
-            {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
-            {created && <div className="st-ok" style={{ marginBottom: 12 }}>Admin account created.</div>}
+            {error && <div className="form-error u-mb-12">{error}</div>}
+            {created && <div className="st-ok u-mb-12">Admin account created.</div>}
             <div className="st-form sc-form1">
               <label className="st-f st-wide"><span className="pg-label">Full name</span>
                 <input className="pg-field" type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>

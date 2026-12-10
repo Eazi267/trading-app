@@ -28,7 +28,7 @@ export default function AdminEmailOutbox() {
         <div className="icon-badge"><Mail size={17} /></div>
         <div>
           <strong>Simulated: nothing here was actually delivered</strong>
-          <p className="dz-muted" style={{ margin: '2px 0 0' }}>{wouldSend} email{wouldSend === 1 ? '' : 's'} logged as "would send", {outbox.length - wouldSend} skipped.</p>
+          <p className="dz-muted u-m-2-0-0">{wouldSend} email{wouldSend === 1 ? '' : 's'} logged as "would send", {outbox.length - wouldSend} skipped.</p>
         </div>
       </div>
 
@@ -49,7 +49,7 @@ export default function AdminEmailOutbox() {
                 <span className="rf-av">{e.status === 'simulated' ? <Mail size={15} /> : <MailX size={15} />}</span>
                 <span className="rf-who">
                   <strong>{e.subject}</strong>
-                  <span className="dz-muted">To: {e.to} · {formatDate(e.timestamp)} · <span style={{ textTransform: 'capitalize' }}>{e.category}</span></span>
+                  <span className="dz-muted">To: {e.to} · {formatDate(e.timestamp)} · <span className="u-tt-capitalize">{e.category}</span></span>
                 </span>
                 <span className={'status-pill status-' + (e.status === 'simulated' ? 'pending' : 'rejected')}>
                   {e.status === 'simulated' ? 'would send' : 'skipped'}

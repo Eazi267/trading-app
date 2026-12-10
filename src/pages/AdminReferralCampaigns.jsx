@@ -86,12 +86,12 @@ export default function AdminReferralCampaigns() {
           {liveCampaign ? (
             <>
               <strong>Live now: {liveCampaign.name}</strong>
-              <p className="dz-muted" style={{ margin: '2px 0 0' }}>{formatMoney(liveCampaign.bonusAmount)} per qualifying referral, through {formatDate(liveCampaign.endDate)}.</p>
+              <p className="dz-muted u-m-2-0-0">{formatMoney(liveCampaign.bonusAmount)} per qualifying referral, through {formatDate(liveCampaign.endDate)}.</p>
             </>
           ) : (
             <>
               <strong>No campaign is live</strong>
-              <p className="dz-muted" style={{ margin: '2px 0 0' }}>Referrals won't pay a bonus until one is active and inside its date window.</p>
+              <p className="dz-muted u-m-2-0-0">Referrals won't pay a bonus until one is active and inside its date window.</p>
             </>
           )}
         </div>
@@ -130,8 +130,8 @@ export default function AdminReferralCampaigns() {
         <aside className="dz-side">
           <div className="dz-card">
             <div className="dz-card-head"><h3><Plus size={15} className="st-ico" />New campaign</h3></div>
-            {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
-            {created && <div className="st-ok" style={{ marginBottom: 12 }}>Campaign created.</div>}
+            {error && <div className="form-error u-mb-12">{error}</div>}
+            {created && <div className="st-ok u-mb-12">Campaign created.</div>}
             <div className="st-form sc-form1">
               <label className="st-f">
                 <span className="pg-label">Campaign name</span>

@@ -1,6 +1,6 @@
 import { pool } from '../db.js'
 import { getTier } from '../config/tiers.js'
-import { getCurrentPrices } from '../services/priceEngine.js'
+import { getPricesForSession, clearSessionScenarios } from '../services/scenarioEngine.js'
 import { notify } from './notifications.js'
 
 // The real cash-out value of ONE open leveraged position, given a
@@ -69,7 +69,7 @@ export async function settleSession(session, reason) {
     'SELECT * FROM positions WHERE session_id = $1 AND closed_at IS NULL',
     [session.id]
   )
-  const currentPrices = getCurrentPrices()
+  const currentPrices = getPricesForSession(session.id) // the SAME price the console and the client saw
   const { endValue, rawPnl, payout, excessPending } = computeSessionSettlement(session, openPositions, currentPrices)
 
   // Record each position's own exit price and result for trade history
@@ -119,5 +119,6 @@ export async function settleSession(session, reason) {
     )
   }
 
+  await clearSessionScenarios(session.id)
   return { session: updated[0], endValue, rawPnl, payout, excessPending }
 }

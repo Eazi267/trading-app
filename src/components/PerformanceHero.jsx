@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useMemo, useState } from 'react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts'
 import { Info } from 'lucide-react'
@@ -24,6 +25,7 @@ function sliceRange(points, days, now) {
 }
 
 export default function PerformanceHero({ transactions, userId, total, equivalent }) {
+  const { t: tr } = useLanguage()
   const [range, setRange] = useState('1M')
   const animated = useCountUp(total)
   const now = useMemo(() => Date.now(), [transactions, total])
@@ -45,12 +47,12 @@ export default function PerformanceHero({ transactions, userId, total, equivalen
     <div className="dz-card dz-hero">
       <div className="dz-hero-top">
         <div>
-          <div className="dz-label">Portfolio value <span className="dz-chip">Settled balance</span></div>
+          <div className="dz-label">{tr('Portfolio value')} <span className="dz-chip">{tr('Settled balance')}</span></div>
           <div className="dz-bignum">{money(animated)}</div>
           {equivalent && <div className="dz-muted">{equivalent}</div>}
           <div className="dz-muted">
             <span className={change > 0 ? 'pnl-up' : change < 0 ? 'pnl-down' : ''}>{change > 0 ? '+' : ''}{money(change)}</span>
-            {' '}{days ? `over the last ${days === 7 ? 'week' : 'month'}` : 'since your first record'}
+            {' '}{days ? tr(days === 7 ? 'over the last week' : 'over the last month') : tr('since your first record')}
           </div>
         </div>
         <div className="dz-ranges" role="tablist" aria-label="Chart range">
@@ -84,12 +86,12 @@ export default function PerformanceHero({ transactions, userId, total, equivalen
             <CartesianGrid strokeDasharray="2 5" stroke="var(--border)" vertical={false} />
             <XAxis dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={dayLabel} minTickGap={60} tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
             <YAxis domain={domain} orientation="right" width={58} tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} tickFormatter={(v) => v.toLocaleString(undefined, { maximumFractionDigits: 0 })} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10 }} labelFormatter={dayLabel} formatter={(v) => [money(v), 'Settled balance']} />
+            <Tooltip contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10 }} labelFormatter={dayLabel} formatter={(v) => [money(v), tr('Settled balance')]} />
             <Area type="stepAfter" dataKey="balance" stroke="var(--accent-bright)" strokeWidth={2.2} strokeDasharray={thin ? '6 5' : undefined} fill="url(#heroFill)" dot={false} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <div className="dz-foot">Settled money only (deposits, withdrawals, session payouts, bonuses). Open positions are not marked to market here.</div>
+      <div className="dz-foot">{tr('Settled money only (deposits, withdrawals, session payouts, bonuses). Open positions are not marked to market here.')}</div>
     </div>
   )
 }

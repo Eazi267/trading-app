@@ -99,9 +99,9 @@ router.get('/network', requireAuth, requireRole('admin'), async (req, res) => {
      SELECT u.id, u.name, u.uid, u.tier, u.referred_by, u.created_at, u.is_demo_generated, u.deactivated_at,
             (SELECT COUNT(*) FROM users r WHERE r.referred_by = u.id) AS referral_count,
             COALESCE((SELECT SUM(CASE
-                WHEN t.type IN ('deposit','session_settlement','capped_profit_release','referral_bonus','signup_bonus') THEN t.amount
+                WHEN t.type IN ('deposit','session_settlement','capped_profit_release','referral_bonus','signup_bonus','event_bonus') THEN t.amount
                 WHEN t.type = 'withdrawal' THEN -t.amount
-                WHEN t.type = 'reversal' THEN CASE WHEN t.details->>'direction' = 'debit' THEN -t.amount ELSE t.amount END
+                WHEN t.type IN ('reversal', 'adjustment') THEN CASE WHEN t.details->>'direction' = 'debit' THEN -t.amount ELSE t.amount END
                 ELSE 0 END)
               FROM transactions t WHERE t.user_id = u.id AND t.status = 'approved'), 0) AS balance,
             COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.user_id = u.id AND t.type = 'referral_bonus' AND t.status = 'approved'), 0) AS bonus_earned

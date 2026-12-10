@@ -18,8 +18,7 @@
   background: var(--accent);
   box-shadow: none;
 }
-[data-theme='light'][data-accent='ember'] .investment-card::before,
-[data-theme='light'][data-accent='ember'] .tier-preview-card::before {
+[data-theme='light'][data-accent='ember'] .investment-card::before {
   background: var(--accent);
 }
 
@@ -62,7 +61,7 @@
 
 /* Some pages set white text inline on a selected (accent-coloured) button.
    Gold needs dark text, so this keeps those labels readable everywhere. */
-[data-accent='ember'] [style*="background: var(--accent)"] { color: var(--on-accent) !important; }
+[data-accent='ember'] [style*="background: var(--accent)"] { color: var(--on-accent); }
 
 /* ---- Stage 6: mobile ---- */
 @media (max-width: 900px) {

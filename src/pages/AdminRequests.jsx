@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Inbox, Check, X, ArrowDownToLine, ArrowUpFromLine, TrendingUp, TrendingDown, Gift, Play, Lock, ShieldCheck, Camera, ChevronDown } from 'lucide-react'
+import { Inbox, Check, X, ArrowDownToLine, ArrowUpFromLine, TrendingUp, Gift, Play, Lock, ShieldCheck, Camera, ChevronDown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import ScreenshotUploader from '../components/ScreenshotUploader.jsx'
@@ -70,7 +70,7 @@ export default function AdminRequests() {
             <p>Nothing pending right now.</p>
           </div>
         ) : (
-          <div style={{ padding: 16 }}>
+          <div className="u-p-16">
             {pendingEnhancedKyc.map((u) => (
               <div key={'kyc-enhanced-' + u.id} className="entity-card entity-card-accent-pending">
                 <div className="icon-badge"><ShieldCheck size={18} /></div>
@@ -146,11 +146,11 @@ export default function AdminRequests() {
                         <span>via {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}{t.depositReference ? ` · ${t.depositReference}` : ''}</span>
                       )}
                       {t.type === 'deposit' && t.verificationStatus === 'unavailable' && (
-                        <span style={{ color: 'var(--text-muted)' }}>Blockchain verification: not connected — review manually</span>
+                        <span className="u-c-text-muted">Blockchain verification: not connected — review manually</span>
                       )}
-                      {isLockedExcess && <span style={{ color: 'var(--accent-bright)' }}>Needs a paid unlock fee before release</span>}
+                      {isLockedExcess && <span className="u-c-accent-bright">Needs a paid unlock fee before release</span>}
                       {wasCorrected && (
-                        <span style={{ color: 'var(--accent-bright)' }}>
+                        <span className="u-c-accent-bright">
                           Requested {formatMoney(t.requestedAmount)} → confirmed {formatMoney(t.amount)}
                           {t.correctionEvidence?.length > 0 ? ` · ${t.correctionEvidence.length} screenshot${t.correctionEvidence.length === 1 ? '' : 's'}` : ''}
                         </span>
@@ -158,8 +158,9 @@ export default function AdminRequests() {
                     </div>
                   </div>
                   <div
+                    className="mono-inline"
                     style={{
-                      fontFamily: "'JetBrains Mono', monospace", fontSize: 16, flex: 'none',
+                      fontSize: 16, flex: 'none',
                       color: isSignedType ? (isLoss ? 'var(--danger)' : 'var(--success)') : 'var(--text)'
                     }}
                   >
@@ -168,8 +169,7 @@ export default function AdminRequests() {
                   <div style={{ display: 'flex', gap: 8, flex: 'none' }}>
                     {canCorrect && (
                       <button
-                        className="tx-btn"
-                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        className="tx-btn u-p-6-10_fs-12"
                         onClick={() => (isCorrecting ? setCorrectingId(null) : startCorrecting(t))}
                       >
                         <Camera size={13} /> {wasCorrected ? 'Edit correction' : 'Correct amount'}
@@ -197,7 +197,7 @@ export default function AdminRequests() {
                         below is what actually lands on their balance{t.type === 'fee_payment' ? ' and fee allocation' : ''}, not what they typed.
                       </p>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>
-                        <label style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <label className="u-fs-11_5_c-text-muted">
                           Actual amount received (USD)
                           <input
                             type="number"
@@ -219,7 +219,7 @@ export default function AdminRequests() {
                         images={correctionDraft.screenshots}
                         onChange={(screenshots) => setCorrectionDraft((prev) => ({ ...prev, screenshots }))}
                       />
-                      <button className="tx-btn deposit" style={{ marginTop: 10, padding: '8px 16px', fontSize: 13 }} onClick={() => saveCorrection(t.id)}>
+                      <button className="tx-btn deposit u-mt-10_p-8-16_fs-13" onClick={() => saveCorrection(t.id)}>
                         Save correction
                       </button>
                     </div>
@@ -238,7 +238,7 @@ export default function AdminRequests() {
         {resolved.length === 0 ? (
           <div className="empty-state"><p>Nothing resolved yet.</p></div>
         ) : (
-          <div style={{ padding: 16 }}>
+          <div className="u-p-16">
             {resolved.map((t) => (
               <div key={t.id} className={'entity-card ' + (t.status === 'approved' ? 'entity-card-accent-profit' : 'entity-card-accent-loss')}>
                 <div className="icon-badge"><TypeIcon type={t.type} /></div>

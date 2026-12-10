@@ -78,6 +78,10 @@ const DEFAULT_SETTINGS = {
   // actual transaction the same way every other credit does.
   signupBonusEnabled: false,
   signupBonusAmount: 0,
+  // Stage 41: 'fixed' = the amount above, paid at sign-up. 'first_deposit_percent' = a percentage of the client's
+  // FIRST approved deposit instead (rules below), paid when that deposit is approved.
+  signupBonusMode: 'fixed',
+  firstDepositBonus: { percent: 100, minDeposit: 10, maxBonus: 100, lock: { type: 'sessions', value: 3 } },
 
   // Platform display currency — cosmetic only (symbol + code shown
   // throughout the UI). All amounts are still stored and calculated
@@ -312,14 +316,24 @@ export function SettingsProvider({ children }) {
   // setting removes the inline overrides, falling back to the preset.
   useEffect(() => {
     const root = document.documentElement
-    if (settings.customPrimaryColor) {
-      root.style.setProperty('--accent', settings.customPrimaryColor)
-      root.style.setProperty('--accent-bright', shade(settings.customPrimaryColor, 0.2))
-      root.style.setProperty('--accent-dark', shade(settings.customPrimaryColor, -0.2))
-      root.style.setProperty('--accent-bg', shade(settings.customPrimaryColor, -0.85))
-    } else {
+    const color = settings.customPrimaryColor
+    if (!color) {
       ;['--accent', '--accent-bright', '--accent-dark', '--accent-bg'].forEach((v) => root.style.removeProperty(v))
+      return undefined
     }
+    // Light and dark need opposite shades: accent TEXT must get lighter on dark pages and deeper on white ones, and the
+    // tinted background must follow the page instead of always being near-black.
+    const apply = () => {
+      const dark = root.getAttribute('data-theme') === 'dark'
+      root.style.setProperty('--accent', color)
+      root.style.setProperty('--accent-bright', shade(color, dark ? 0.2 : -0.35))
+      root.style.setProperty('--accent-dark', shade(color, -0.2))
+      root.style.setProperty('--accent-bg', dark ? shade(color, -0.85) : shade(color, 0.88))
+    }
+    apply()
+    const observer = new MutationObserver(apply)
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
   }, [settings.customPrimaryColor])
 
   // The admin's colour scheme. Applied to <html> as CSS variables, and re-applied whenever the
@@ -417,7 +431,7 @@ export function SettingsProvider({ children }) {
     <SettingsContext.Provider value={{ settings, updateSettings, resetSettings, brand }}>
       {children}
       {saveError && (
-        <div role="alert" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 9999, maxWidth: '90vw', padding: '10px 16px', borderRadius: 10, background: '#7f1d1d', color: '#fff', fontSize: 13, boxShadow: '0 6px 24px rgba(0,0,0,.35)' }}>
+        <div role="alert" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 9999, maxWidth: '90vw', padding: '10px 16px', borderRadius: 10, background: 'var(--danger-solid)', color: '#fff', fontSize: 13, boxShadow: '0 6px 24px rgba(0,0,0,.35)' }}>
           Couldn't save settings: {saveError}
         </div>
       )}

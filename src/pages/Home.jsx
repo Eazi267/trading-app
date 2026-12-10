@@ -3,7 +3,7 @@ import {
   ArrowRight, ShieldCheck, Users, ClipboardList, TrendingUp,
   CheckCircle2, Mail, Phone, Sprout, Gem, Crown, Layers
 } from 'lucide-react'
-import { useApp, REAL_SYMBOLS } from '../context/AppContext.jsx'
+import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { TIERS } from '../config/tiers.js'
 import { useSettings } from '../context/SettingsContext.jsx'
@@ -112,7 +112,7 @@ export default function Home() {
         <div className="hx-brand">
           <div className="hx-mark">
             {brand.logoImageDataUrl ? (
-              <img src={brand.logoImageDataUrl} alt={brand.name} style={{ width: 18, height: 18, objectFit: 'contain' }} />
+              <img src={brand.logoImageDataUrl} alt={brand.name} className="u-w-18_h-18_object-fit-contain" />
             ) : (
               <brand.LogoIcon size={18} />
             )}
@@ -283,7 +283,7 @@ export default function Home() {
                 </details>
               ))}
             </div>
-            <p style={{ marginTop: 18 }}>
+            <p className="u-mt-18">
               <Link to="/help" style={{ color: 'var(--accent-bright)', fontSize: 13.5, fontWeight: 600 }}>See all help articles →</Link>
             </p>
           </section>

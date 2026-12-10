@@ -20,6 +20,14 @@ function formatAction(action) {
     .join(' ')
 }
 
+// Labels like transactionId / sessionId / approximateCreatedAt read as "Transaction ID" / "Session ID" / "Approximate created at".
+function formatDetailKey(key) {
+  const spaced = key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  const words = spaced.split(' ').map((w) => (w === 'id' ? 'ID' : w === 'usd' ? 'USD' : w))
+  const text = words.join(' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 // Renders an entry's `details` object as short "key: value" chips.
 // Deliberately generic — every action logs a different shape, and
 // this page shouldn't need a new case added every time a new action
@@ -40,7 +48,7 @@ function DetailChips({ details }) {
               : typeof value === 'object'
                 ? JSON.stringify(value)
                 : String(value)
-        return <span key={key} className="dz-chip au-chip">{formatAction(key)}: {display}</span>
+        return <span key={key} className="dz-chip au-chip">{formatDetailKey(key)}: {display}</span>
       })}
     </span>
   )
@@ -57,17 +65,24 @@ const ACTION_ICONS = {
   flagged_for_review: Flag,
   demo_clients_generated: Users2,
   demo_clients_removed: Users2,
+  account_restored: Users2,
+  scenario_applied: Zap,
+  scenario_reset: Clock,
   session_leverage_changed: Zap,
   session_duration_changed: Clock,
   session_position_opened: ArrowUpRight,
   session_position_closed: ArrowDownRight,
-  deposit_proof_submitted: Camera
+  deposit_proof_submitted: Camera,
+  signup_bonus_granted: Gift,
+  event_bonus_granted: Gift,
+  deposit_bonus_not_paid: Gift,
+  deposit_bonus_failed: Gift
 }
 // Actions recorded by the server follow a prefix convention, so a
 // prefix match covers new actions without editing this list each time.
 function iconFor(action) {
   if (ACTION_ICONS[action]) return ACTION_ICONS[action]
-  if (action.startsWith('referral_campaign')) return Gift
+  if (action.startsWith('referral_campaign') || action.startsWith('bonus_event')) return Gift
   if (action.startsWith('support_')) return LifeBuoy
   if (action.startsWith('kyc_')) return ShieldCheck
   if (action.startsWith('wallet_')) return Wallet
@@ -189,7 +204,7 @@ export default function AdminAuditLog() {
         <div className="dz-muted">Every state-changing action on this platform: who did it, to which client, and when. Read-only. Entries are written by the server and the database refuses to change or delete them.</div>
       </header>
 
-      {loadError && <div className="form-error" style={{ marginBottom: 16 }}>{loadError}</div>}
+      {loadError && <div className="form-error u-mb-16">{loadError}</div>}
 
       <div className="ad-kpis ad-kpis-3">
         <div className="ad-kpi"><span className="ad-kpi-ico"><ClipboardList size={18} /></span><span className="ad-kpi-label">Entries loaded</span><b className="ad-kpi-value">{auditLog.length}</b></div>
@@ -226,13 +241,13 @@ export default function AdminAuditLog() {
         </div>
 
         <div className="dz-card-head">
-          <h3>{filtered.length} entr{filtered.length === 1 ? 'y' : 'ies'}</h3>
+          <h3 style={{ whiteSpace: 'nowrap' }}>{filtered.length} entr{filtered.length === 1 ? 'y' : 'ies'}</h3>
           <span className="sc-actions">
             <button type="button" className="dz-btn-o" onClick={load}><RefreshCw size={12} /> Refresh</button>
             <button type="button" className="dz-btn-o" onClick={handleExport} disabled={filtered.length === 0}><Download size={12} /> Export CSV</button>
           </span>
         </div>
-        {hasMore && <p className="dz-muted st-hint" style={{ marginTop: 0 }}>Showing the latest 1,000 entries. Older history exists in the database.</p>}
+        {hasMore && <p className="dz-muted st-hint u-mt-0">Showing the latest 1,000 entries. Older history exists in the database.</p>}
 
         {loading && auditLog.length === 0 ? (
           <div className="dz-empty">Loading the audit log…</div>
@@ -251,7 +266,7 @@ export default function AdminAuditLog() {
                   {showOlder ? 'Hide' : 'Show'} older history ({older.length} entr{older.length === 1 ? 'y' : 'ies'} over a week old)
                   <ChevronDown size={12} style={{ transform: showOlder ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s var(--ease)' }} />
                 </button>
-                {showOlder && <div className="rf-list" style={{ marginTop: 8 }}>{older.map((e) => <AuditEntryRow key={e.id} entry={e} />)}</div>}
+                {showOlder && <div className="rf-list u-mt-8">{older.map((e) => <AuditEntryRow key={e.id} entry={e} />)}</div>}
               </div>
             )}
           </>

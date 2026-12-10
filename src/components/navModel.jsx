@@ -1,4 +1,4 @@
-import { LayoutDashboard, PiggyBank, ListChecks, ArrowLeftRight, Gift, Settings, Users, Sliders, CandlestickChart, BarChart3, Bell, History, Sparkles, Network, Megaphone, Building2, ClipboardList, ShieldCheck, Mail, TrendingUp, UserCog, LifeBuoy } from 'lucide-react'
+import { LayoutDashboard, PiggyBank, ListChecks, ArrowLeftRight, Gift, Settings, Users, Sliders, CandlestickChart, BarChart3, Bell, History, Sparkles, Network, Megaphone, Wrench, Building2, ClipboardList, ShieldCheck, Mail, TrendingUp, UserCog, LifeBuoy } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
@@ -67,7 +67,8 @@ function adminSections(settings, currentUser, supportUnreadCount) {
         ...(can('manageSettings') && settings.demoModeEnabled ? [{ to: '/admin/generate-clients', label: 'Generate Demo Clients', icon: Sparkles }] : []),
         ...(can('support') ? [{ to: '/admin/support', label: 'Support Inbox', icon: LifeBuoy, badge: supportUnreadCount }] : []),
         ...(can('support') ? [{ to: '/admin/broadcast', label: 'Broadcast Message', icon: Megaphone }] : []),
-        ...(can('manageSettings') ? [{ to: '/admin/scenario', label: 'Scenario Control', icon: Sliders }] : []),
+        ...(can('resolve') ? [{ to: '/admin/cases', label: 'Case Resolutions', icon: Wrench }] : []),
+        ...(can('manageSettings') ? [{ to: '/admin/scenario', label: 'Market Conditions Panel', icon: Sliders }] : []),
         ...(can('manageSettings') && settings.showReferrals ? [{ to: '/admin/referral-campaigns', label: 'Referral Campaigns', icon: Gift }] : []),
         ...(can('manageSettings') && settings.showReferrals ? [{ to: '/admin/referral-network', label: 'Referral Network', icon: Network }] : [])
       ]

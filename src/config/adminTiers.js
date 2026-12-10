@@ -11,23 +11,23 @@
 export const ADMIN_TIERS = {
   super_admin: {
     label: 'Super Admin',
-    description: 'Full access to everything, including creating other admin accounts and changing Business Settings.',
-    permissions: { trade: true, finance: true, support: true, manageAdmins: true, manageSettings: true }
+    description: 'Full access to everything, including creating other admin accounts, changing Business Settings, and approving support case resolutions.',
+    permissions: { trade: true, finance: true, support: true, manageAdmins: true, manageSettings: true, resolve: true, approveResolutions: true }
   },
   finance_admin: {
     label: 'Finance Admin',
     description: 'Approves deposits and withdrawals, manages fees, reviews KYC. Cannot trade or change site settings.',
-    permissions: { trade: false, finance: true, support: false, manageAdmins: false, manageSettings: false }
+    permissions: { trade: false, finance: true, support: false, manageAdmins: false, manageSettings: false, resolve: false, approveResolutions: false }
   },
   trading_admin: {
     label: 'Trading Admin',
     description: 'Runs the Trading Console — opens/closes positions, adjusts leverage and duration. Cannot approve payments or change settings.',
-    permissions: { trade: true, finance: false, support: false, manageAdmins: false, manageSettings: false }
+    permissions: { trade: true, finance: false, support: false, manageAdmins: false, manageSettings: false, resolve: false, approveResolutions: false }
   },
   support_admin: {
     label: 'Support Admin',
-    description: 'Handles the support inbox and broadcast messages. View-only everywhere else.',
-    permissions: { trade: false, finance: false, support: true, manageAdmins: false, manageSettings: false }
+    description: 'Handles the support inbox and broadcast messages. Can REQUEST balance changes and case resolutions, which a Super Admin must approve. View-only everywhere else.',
+    permissions: { trade: false, finance: false, support: true, manageAdmins: false, manageSettings: false, resolve: true, approveResolutions: false }
   }
 }
 

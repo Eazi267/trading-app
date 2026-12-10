@@ -7,7 +7,8 @@ import { feeOwedAmount } from '../utils/fees.js'
 import { notify, notifyAdmins } from '../utils/notifications.js'
 import { autoTransactionEmail } from '../utils/clientEmails.js'
 import { getActiveReferralCampaign, isFirstApprovedDeposit } from '../utils/referrals.js'
-import { getAvailableBalance } from '../utils/balance.js'
+import { getAvailableBalance, getWithdrawableBalance } from '../utils/balance.js'
+import { listOffers, snapshotOffers, grantDepositBonus, linkedBonuses, reverseLinkedBonuses } from '../utils/depositBonuses.js'
 import { loadRuleSettings, checkTransactionRequest } from '../utils/transactionRules.js'
 import { requireOtp } from '../middleware/otp.js'
 
@@ -137,10 +138,13 @@ router.post('/', requireAuth, requireOtp((req) => (req.body?.type === 'withdrawa
       await db.query('ROLLBACK')
       return res.status(400).json({ error: checked.error })
     }
+    // Deposit bonuses (Stage 41): the offer the client is eligible for RIGHT NOW is written onto the deposit, so
+    // approval pays exactly what was offered, even if the rules change in between. Withdrawals carry nothing.
+    const offers = type === 'deposit' ? snapshotOffers(await listOffers(db, req.user, numAmount, { lock: true })) : []
     const { rows } = await db.query(
-      `INSERT INTO transactions (user_id, type, amount, method, chain, note)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [req.user.id, type, numAmount.toFixed(2), checked.method, checked.chain, cleanNote]
+      `INSERT INTO transactions (user_id, type, amount, method, chain, note, details)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [req.user.id, type, numAmount.toFixed(2), checked.method, checked.chain, cleanNote, JSON.stringify(offers.length ? { bonusOffers: offers } : {})]
     )
     await db.query('COMMIT')
     res.status(201).json({ transaction: publicTx(rows[0]) })
@@ -236,26 +240,31 @@ router.get('/pending', requireAuth, requirePermission('finance'), async (req, re
   res.json({ transactions: rows.map((r) => ({ ...publicTx(r), userUid: r.user_uid })) })
 })
 
-router.post('/:id/approve', requireAuth, requirePermission('finance'), async (req, res) => {
-  const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [req.params.id])
+// The whole of "approve a pending transaction", shared by the route below and by Stage 42's support actions
+// (routes/supportActions.js) so there is ONE approval path, not two copies that could drift apart.
+// Returns { transaction } on success or { status, error } when it can't be approved; never touches req/res.
+// `via` (optional) is written to the audit entry, e.g. { supportActionId, caseRef } when a support case caused it.
+export async function approveTransaction(txId, actor, via = null) {
+  const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [txId])
   const tx = rows[0]
-  if (!tx) return res.status(404).json({ error: 'Transaction not found.' })
-  if (tx.status !== 'pending') return res.status(400).json({ error: 'This request has already been reviewed.' })
+  if (!tx) return { status: 404, error: 'Transaction not found.' }
+  if (tx.status !== 'pending') return { status: 400, error: 'This request has already been reviewed.' }
 
   // A withdrawal was checked when it was requested, but the balance can
   // change before an admin reviews it (e.g. the client started a session).
   // Approving it now must not take the client below zero.
   if (tx.type === 'withdrawal') {
-    const { available } = await getAvailableBalance(tx.user_id)
-    if (Number(tx.amount) > available + 1e-9) {
-      return res.status(400).json({ error: `This client's available balance is now $${Math.max(0, available).toFixed(2)}, which is less than this $${Number(tx.amount).toFixed(2)} withdrawal. Reject it, or ask the client to resubmit.` })
+    const { withdrawable, locked } = await getWithdrawableBalance(tx.user_id)
+    if (Number(tx.amount) > withdrawable + 1e-9) {
+      const lockNote = locked > 0 ? ` ($${locked.toFixed(2)} of their bonus is still locked)` : ''
+      return { status: 400, error: `This client's withdrawable balance is now $${Math.max(0, withdrawable).toFixed(2)}${lockNote}, which is less than this $${Number(tx.amount).toFixed(2)} withdrawal. Reject it, or ask the client to resubmit.` }
     }
   }
 
   const { rows: updated } = await pool.query(
     `UPDATE transactions SET status = 'approved', reviewed_by = $1, reviewed_at = now()
      WHERE id = $2 RETURNING *`,
-    [req.user.id, tx.id]
+    [actor.id, tx.id]
   )
 
   // fee_payment approval doesn't just flip its own status — it has
@@ -290,10 +299,10 @@ router.post('/:id/approve', requireAuth, requirePermission('finance'), async (re
   const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
   await logAudit({
     action: `${tx.type}_approved`,
-    actor: req.user,
+    actor,
     targetUserId: tx.user_id,
     targetUserName: targetUser[0]?.name,
-    details: { transactionId: tx.id, amount: Number(tx.amount) }
+    details: { transactionId: tx.id, amount: Number(tx.amount), ...(via ? { via } : {}) }
   })
 
   // Mirrors approveTransaction()'s per-type notify() calls in
@@ -352,32 +361,47 @@ router.post('/:id/approve', requireAuth, requirePermission('finance'), async (re
     }
   }
 
+  // Deposit bonus (Stage 41): pays the bonus the client was offered when they submitted this deposit — the bigger
+  // of the first-deposit bonus and any event bonus — as its own approved record. Never throws; see utils/depositBonuses.js.
+  if (tx.type === 'deposit') await grantDepositBonus(updated[0], actor)
+
   autoTransactionEmail(updated[0], 'approved')
-  res.json({ transaction: publicTx(updated[0]) })
+  return { transaction: updated[0] }
+}
+
+router.post('/:id/approve', requireAuth, requirePermission('finance'), async (req, res) => {
+  const result = await approveTransaction(req.params.id, req.user)
+  if (result.error) return res.status(result.status).json({ error: result.error })
+  res.json({ transaction: publicTx(result.transaction) })
 })
 
-router.post('/:id/reject', requireAuth, requirePermission('finance'), async (req, res) => {
-  const { reason } = req.body || {}
-  const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [req.params.id])
+export async function rejectTransaction(txId, actor, reason = null, via = null) {
+  const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [txId])
   const tx = rows[0]
-  if (!tx) return res.status(404).json({ error: 'Transaction not found.' })
-  if (tx.status !== 'pending') return res.status(400).json({ error: 'This request has already been reviewed.' })
+  if (!tx) return { status: 404, error: 'Transaction not found.' }
+  if (tx.status !== 'pending') return { status: 400, error: 'This request has already been reviewed.' }
 
   const { rows: updated } = await pool.query(
     `UPDATE transactions SET status = 'rejected', reviewed_by = $1, reviewed_at = now()
      WHERE id = $2 RETURNING *`,
-    [req.user.id, tx.id]
+    [actor.id, tx.id]
   )
   const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
   await logAudit({
     action: `${tx.type}_rejected`,
-    actor: req.user,
+    actor,
     targetUserId: tx.user_id,
     targetUserName: targetUser[0]?.name,
-    details: { transactionId: tx.id, amount: Number(tx.amount), reason: reason || null }
+    details: { transactionId: tx.id, amount: Number(tx.amount), reason: reason || null, ...(via ? { via } : {}) }
   })
   autoTransactionEmail(updated[0], 'rejected')
-  res.json({ transaction: publicTx(updated[0]) })
+  return { transaction: updated[0] }
+}
+
+router.post('/:id/reject', requireAuth, requirePermission('finance'), async (req, res) => {
+  const result = await rejectTransaction(req.params.id, req.user, req.body?.reason)
+  if (result.error) return res.status(result.status).json({ error: result.error })
+  res.json({ transaction: publicTx(result.transaction) })
 })
 
 // Admin: correct the amount actually received vs what was requested.
@@ -415,7 +439,7 @@ router.post('/:id/correct', requireAuth, requirePermission('finance'), async (re
   // A corrected withdrawal must still be covered by the client's balance
   // (the approval step re-checks too, but this tells the admin right away).
   if (tx.type === 'withdrawal') {
-    const { available } = await getAvailableBalance(tx.user_id)
+    const { withdrawable: available } = await getWithdrawableBalance(tx.user_id)
     const { rows: others } = await pool.query(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE user_id = $1 AND type = 'withdrawal' AND status = 'pending' AND id <> $2",
       [tx.user_id, tx.id]
@@ -461,8 +485,9 @@ router.post('/:id/correct', requireAuth, requirePermission('finance'), async (re
 //   - reversing a deposit takes the money back out, so it's refused if the
 //     client no longer has that much available (they may have used it);
 //   - reversing a withdrawal puts the money back.
-// Not reversed automatically: a referral bonus the deposit may have
-// triggered (an admin can handle that separately).
+// A bonus this deposit paid (first-deposit or event bonus, Stage 41) is reversed in the same step, as its own
+// offsetting entry. Not reversed automatically: a referral bonus the deposit may have triggered (an admin can
+// handle that separately).
 router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (req, res) => {
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : ''
   if (reason.length < 5 || reason.length > 500) {
@@ -487,11 +512,16 @@ router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (re
       await db.query('ROLLBACK')
       return res.status(400).json({ error: 'This transaction has already been reversed.' })
     }
+    // Taking a deposit back also takes back the bonus it paid, so both must still be there to take.
+    const bonuses = direction === 'debit' ? await linkedBonuses(db, tx.id) : []
+    const bonusTotal = bonuses.reduce((sum, b) => sum + Math.round(Number(b.amount) * 100), 0) / 100
     if (direction === 'debit') {
       const { available } = await getAvailableBalance(tx.user_id)
-      if (Number(tx.amount) > available + 1e-9) {
+      const needed = Number(tx.amount) + bonusTotal
+      if (needed > available + 1e-9) {
         await db.query('ROLLBACK')
-        return res.status(400).json({ error: `Can't reverse this deposit: the client only has $${Math.max(0, available).toFixed(2)} available (the rest is in running sessions or already spent), less than the $${Number(tx.amount).toFixed(2)} deposit.` })
+        const bonusNote = bonusTotal > 0 ? ` plus its $${bonusTotal.toFixed(2)} bonus` : ''
+        return res.status(400).json({ error: `Can't reverse this deposit: the client only has $${Math.max(0, available).toFixed(2)} available (the rest is in running sessions or already spent), less than the $${Number(tx.amount).toFixed(2)} deposit${bonusNote}.` })
       }
     }
     const { rows: inserted } = await db.query(
@@ -510,9 +540,19 @@ router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (re
       await db.query('ROLLBACK')
       return res.status(400).json({ error: 'This transaction has already been reversed.' })
     }
+    const reversedBonuses = direction === 'debit' ? await reverseLinkedBonuses(db, tx, req.user, reason) : []
     await db.query('COMMIT')
 
     const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
+    for (const rb of reversedBonuses) {
+      await logAudit({
+        action: 'transaction_reversed',
+        actor: req.user,
+        targetUserId: tx.user_id,
+        targetUserName: targetUser[0]?.name,
+        details: { transactionId: rb.bonus.id, reversalId: rb.reversal.id, type: rb.bonus.type, amount: Number(rb.bonus.amount), direction: 'debit', reason: rb.reversal.details.reason, linkedDepositId: tx.id }
+      })
+    }
     await logAudit({
       action: 'transaction_reversed',
       actor: req.user,
@@ -524,7 +564,7 @@ router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (re
       tx.user_id,
       'transaction_reversed',
       `${tx.type === 'deposit' ? 'Deposit' : 'Withdrawal'} reversed`,
-      `Your ${tx.type} of $${Number(tx.amount).toFixed(2)} was reversed${direction === 'credit' ? ' and the money returned to your balance' : ''}. Reason: ${reason}`,
+      `Your ${tx.type} of $${Number(tx.amount).toFixed(2)} was reversed${direction === 'credit' ? ' and the money returned to your balance' : ''}.${reversedBonuses.length ? ` The bonus it paid ($${(reversedBonuses.reduce((sum, rb) => sum + Math.round(Number(rb.bonus.amount) * 100), 0) / 100).toFixed(2)}) was removed too.` : ''} Reason: ${reason}`,
       { transactionId: tx.id, amount: Number(tx.amount) }
     )
     res.status(201).json({ transaction: publicTx(inserted[0]) })

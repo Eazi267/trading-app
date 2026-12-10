@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Plus, ArrowDownToLine, ArrowUpFromLine, ListChecks, Settings2, Star, ChevronRight, RotateCcw, ClipboardCheck, LifeBuoy, TrendingUp, Megaphone, Users } from 'lucide-react'
+import { Plus, ArrowDownToLine, ArrowUpFromLine, ListChecks, Settings2, Star, ChevronRight, RotateCcw, ClipboardCheck, LifeBuoy, TrendingUp, Megaphone, Users, Wrench } from 'lucide-react'
 import { useNavModel } from './navModel.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
 import { hasPermission } from '../config/adminTiers.js'
@@ -15,17 +16,18 @@ const SHORT = {
   '/transactions': 'Funds', '/transaction-history': 'History', '/referral': 'Refer', '/notifications': 'Alerts',
   '/support': 'Support', '/kyc': 'Verify', '/settings': 'Settings',
   // admin pages
-  '/admin/users': 'Clients', '/admin/trading': 'Trade', '/admin/support': 'Inbox', '/admin/broadcast': 'Broadcast',
-  '/admin/scenario': 'Scenario', '/admin/referral-campaigns': 'Referral', '/admin/referral-network': 'Network', '/admin/business-settings': 'Business',
+  '/admin/users': 'Clients', '/admin/trading': 'Trade', '/admin/support': 'Inbox', '/admin/broadcast': 'Broadcast', '/admin/cases': 'Cases',
+  '/admin/scenario': 'Conditions', '/admin/referral-campaigns': 'Referral', '/admin/referral-network': 'Network', '/admin/business-settings': 'Business',
   '/admin/audit-log': 'Audit', '/admin/email-outbox': 'Outbox', '/admin/accounts': 'Admins', '/admin/generate-clients': 'Demo'
 }
 
 function TabLink({ page }) {
+  const { t } = useLanguage()
   const Icon = page.icon
   return (
-    <NavLink to={page.to} end={page.end} aria-label={page.label} className={({ isActive }) => 'm-bar-tab' + (isActive ? ' active' : '')}>
+    <NavLink to={page.to} end={page.end} aria-label={t(page.label)} className={({ isActive }) => 'm-bar-tab' + (isActive ? ' active' : '')}>
       <Icon size={21} />
-      <span>{SHORT[page.to] || page.label}</span>
+      <span>{t(SHORT[page.to] || page.label)}</span>
     </NavLink>
   )
 }
@@ -99,6 +101,7 @@ export default function MobileDock() {
     can('support') && { to: '/admin/support', icon: LifeBuoy, title: 'Support inbox', sub: unread > 0 ? `${unread} unread` : 'All caught up', badge: unread },
     can('trade') && { to: '/admin/trading', icon: TrendingUp, title: 'Trading console', sub: 'Open positions for clients' },
     can('support') && { to: '/admin/broadcast', icon: Megaphone, title: 'Broadcast', sub: 'Message every client' },
+    can('resolve') && { to: '/admin/cases', icon: Wrench, title: 'Case resolutions', sub: 'Fix a client’s problem' },
     { to: '/admin/users', icon: Users, title: 'Clients', sub: 'Open an account' }
   ].filter(Boolean)
 

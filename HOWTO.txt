@@ -1,0 +1,22 @@
+STAGE 40 - override cleanup round 3 (no visual change)
+Apply AFTER stage 39 (and 36-38).
+1. Unzip into C:\Dev\trading-app and choose Replace. This adds two NEW folders:
+     src\pages\adminUserDetail\       (13 section files + helpers.js)
+     src\pages\adminBusinessSettings\ (15 dialog files + shared.jsx)
+   and replaces 10 page/component files and 2 CSS files.
+2. Restart: npm run dev.
+3. Check: Admin > Users > open a client and click every tab (Overview, Trading, Money & fees, Account & KYC, Contact);
+   Admin > Business Settings > open each card. Everything should look and work exactly as before.
+
+WHAT CHANGED
+A) The last "!important" is gone (0 left in the whole project, was 105).
+   ~20 amounts set the monospace font inline; they now use the class "mono-inline".
+B) AdminUserDetail.jsx: 1,248 lines -> 311. Each section (balance, fees, KYC, trading, history...) is its own file
+   in src\pages\adminUserDetail\. The page keeps the data and the actions; each section receives what it needs as props.
+C) AdminBusinessSettings.jsx: 946 lines -> 246. Each dialog is its own file in src\pages\adminBusinessSettings\.
+   Shared bits (input styles, SettingRow, ModalSaveButton) are in shared.jsx.
+HOW TO FIND THINGS NOW: to change the "Apply a fee" box, open src\pages\adminUserDetail\ApplyFeeSection.jsx.
+Delete the old *.bak files too (see stage 38 notes).
+
+VERIFIED: 61 reference screenshots, all 10 client tabs x desktop/phone, all 16 settings dialogs x desktop/phone: same as
+before (only live prices and the Dashboard date differ). No undefined variables in any new file.

@@ -40,7 +40,7 @@ export default function AdminUsers() {
 
   const q = search.trim().toLowerCase()
   const rows = clients
-    .filter((u) => !q || u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q) || u.uid?.toLowerCase().includes(q))
+    .filter((u) => !q || u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q) || u.uid?.toLowerCase().includes(q) || (u.previousUids || []).some((p) => p.toLowerCase().includes(q)))
     .filter((u) => filter === 'all' || (filter === 'flagged' && u.flaggedForReview) || (filter === 'pending' && pendingFor(u.id) > 0))
     .sort((a, b) => {
       // real clients first, generated demo clients always underneath them
@@ -73,7 +73,7 @@ export default function AdminUsers() {
         <div className="cl-tools">
           <label className="cl-search">
             <Search size={15} />
-            <input type="text" placeholder="Search by name, email or UID…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(40) }} />
+            <input type="text" placeholder="Search by name, email or ID (old IDs work too)…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(40) }} />
           </label>
           <label className="cl-sort">
             <ArrowUpDown size={14} />
@@ -104,10 +104,11 @@ export default function AdminUsers() {
                   <span className="rf-who">
                     <strong>{u.name}{u.flaggedForReview && <Flag size={12} className="cl-flag" />}</strong>
                     <span className="dz-muted cl-meta">{u.email} · UID {u.uid}</span>
-                    <span className="cl-line">{getTier(u.tier)?.name || 'No tier'}{u.isDemoGenerated ? ' · Demo' : ''}{u.flaggedForReview && <b className="cl-st cl-st-flag"> · Flagged</b>}{pending > 0 && <b className="cl-st cl-st-pend"> · {pending} pending</b>}{live && <b className="cl-st cl-st-live"> · Session active</b>}</span>
+                    <span className="cl-line">{getTier(u.tier)?.name || 'No tier'}{u.isDemoGenerated ? ' · Demo' : ''}{u.deactivatedAt ? ' · Closed' : ''}{u.flaggedForReview && <b className="cl-st cl-st-flag"> · Flagged</b>}{pending > 0 && <b className="cl-st cl-st-pend"> · {pending} pending</b>}{live && <b className="cl-st cl-st-live"> · Session active</b>}</span>
                     <span className="cl-tags">
                       <span className="dz-chip">{getTier(u.tier)?.name || 'No tier'}</span>
                       {u.isDemoGenerated && <span className="dz-chip cl-pending" title="Generated demo account">Demo</span>}
+                      {u.deactivatedAt && <span className="dz-chip cl-chip-flag" title="Closed: cannot sign in">Closed</span>}
                       {u.flaggedForReview && <span className="dz-chip cl-chip-flag">Flagged</span>}
                       {pending > 0 && <span className="dz-chip cl-chip-pend">{pending} pending</span>}
                       {live && <span className="dz-chip cl-chip-live">Session active</span>}

@@ -17,7 +17,7 @@ export default function LegalPage({ kind }) {
   return (
     <div className="home">
       <PublicNav />
-      <div className="legal-page" style={{ maxWidth: 760, margin: '0 auto', padding: '48px 24px', minHeight: '50vh' }}>
+      <div className="legal-page u-x50zhpd">
         <h1 className="page-title">{TITLES[kind]}</h1>
         <p className="legal-links">
           <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link> · <Link to="/cookies">Cookies</Link>

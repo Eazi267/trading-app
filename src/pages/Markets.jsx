@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip } from 'recharts'
 import { ChevronRight, Star } from 'lucide-react'
+import { useLanguage } from '../context/LanguageContext.jsx'
 import Layout from '../components/Layout.jsx'
 import CandlestickChart from '../components/CandlestickChart.jsx'
 import { useApp, REAL_SYMBOLS } from '../context/AppContext.jsx'
@@ -18,6 +19,7 @@ function formatAxisPrice(n) {
 const SRC_LABEL = { live: 'Live', delayed: 'Delayed', simulated: 'Simulated' }
 
 export default function Markets() {
+  const { t: tr } = useLanguage()
   const { prices, history, getRecentRange, priceFeedStatus, priceSources } = useApp()
   const symbols = Object.keys(prices)
   const [selectedSymbol, setSelectedSymbol] = useState(symbols[0])
@@ -54,15 +56,15 @@ export default function Markets() {
   return (
     <Layout pageTitle="Markets">
       <header className="dz-head">
-        <h1 className="dz-title">Markets</h1>
-        <div className="dz-muted">Crypto and major currency pairs. Every price is tagged with where it really comes from.</div>
+        <h1 className="dz-title">{tr('Markets')}</h1>
+        <div className="dz-muted">{tr('Crypto and major currency pairs. Every price is tagged with where it really comes from.')}</div>
       </header>
 
       <div className="dz-grid mk-grid">
         <div className="dz-card dz-hero mk-chart">
           <div className="dz-hero-top">
             <div>
-              <div className="dz-label">{selectedSymbol} <span className={'dz-chip dz-chip-' + sourceOf(selectedSymbol)}>{SRC_LABEL[sourceOf(selectedSymbol)]}</span></div>
+              <div className="dz-label">{selectedSymbol} <span className={'dz-chip dz-chip-' + sourceOf(selectedSymbol)}>{tr(SRC_LABEL[sourceOf(selectedSymbol)])}</span></div>
               <div className="dz-bignum">{formatMoney(price)}</div>
               <div className="dz-muted">
                 <span className={changePercent >= 0 ? 'pnl-up' : 'pnl-down'}>{changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%</span> this session view
@@ -80,7 +82,7 @@ export default function Markets() {
           </div>
 
           <div className="mk-range">
-            <span className="dz-label">Recent range</span>
+            <span className="dz-label">{tr('Recent range')}</span>
             <strong className="mono">{formatMoney(low)} – {formatMoney(high)}</strong>
           </div>
 
@@ -93,7 +95,7 @@ export default function Markets() {
           </div>}
 
           {view === 'line' && new Set(lineValues).size <= 1 ? (
-            <div className="dz-empty" style={{ minHeight: 160, display: 'grid', placeItems: 'center' }}>No price movement recorded yet for {selectedSymbol}. The chart fills in as the price changes.</div>
+            <div className="dz-empty mk-empty">No price movement recorded yet for {selectedSymbol}. The chart fills in as the price changes.</div>
           ) : view === 'line' ? (
             <div className="dz-chart" style={{ minHeight: 320 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -122,12 +124,12 @@ export default function Markets() {
 
         <aside className="dz-side">
           <div className="dz-card">
-            <div className="dz-card-head"><h3>Markets</h3></div>
+            <div className="dz-card-head"><h3>{tr('Markets')}</h3></div>
             <div className="pg-filters" role="tablist" aria-label="Market list" style={{ margin: '0 0 6px' }}>
-              <button type="button" role="tab" aria-selected={listFilter === 'all'} className={listFilter === 'all' ? 'on' : ''} onClick={() => setListFilter('all')}>All</button>
+              <button type="button" role="tab" aria-selected={listFilter === 'all'} className={listFilter === 'all' ? 'on' : ''} onClick={() => setListFilter('all')}>{tr('All')}</button>
               <button type="button" role="tab" aria-selected={listFilter === 'fav'} className={listFilter === 'fav' ? 'on' : ''} onClick={() => setListFilter('fav')}>★ Favourites{favs.length ? ` (${favs.length})` : ''}</button>
             </div>
-            {rows.length === 0 && <div className="dz-empty">No favourites yet. Tap the star next to a market to pin it here.</div>}
+            {rows.length === 0 && <div className="dz-empty">{tr('No favourites yet. Tap the star next to a market to pin it here.')}</div>}
             {rows.map((r) => (
               <div key={r.sym} className="mk-wrap">
                 <button type="button" className={'mk-star' + (r.fav ? ' on' : '')} onClick={() => toggleFav(r.sym)} aria-label={(r.fav ? 'Remove ' : 'Add ') + r.sym + (r.fav ? ' from favourites' : ' to favourites')} aria-pressed={r.fav}>
@@ -137,7 +139,7 @@ export default function Markets() {
                   <span className="mk-coin" aria-hidden="true">{r.sym.slice(0, 1)}</span>
                   <div className="mk-row-name">
                     <strong>{r.sym}</strong>
-                    <span className={'dz-src ' + r.src}>{SRC_LABEL[r.src]}</span>
+                    <span className={'dz-src ' + r.src}>{tr(SRC_LABEL[r.src])}</span>
                   </div>
                   <div className="mk-row-price">
                     <span className="mono">{formatMoney(r.price)}</span>
@@ -147,7 +149,7 @@ export default function Markets() {
                 </button>
               </div>
             ))}
-            <p className="dz-muted" style={{ marginTop: 10 }}>
+            <p className="dz-muted u-mt-10">
               Live = fetched from a real market feed. Delayed = the feed went quiet, last real price shown. Simulated = no real feed connected yet.
             </p>
           </div>

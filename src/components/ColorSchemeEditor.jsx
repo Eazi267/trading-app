@@ -11,16 +11,16 @@ function Preview({ scheme, mode, brandName }) {
   return (
     <div className="cs-prev" style={{ ...style, background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}>
       <div className="cs-prev-top">
-        <span className="cs-prev-mark" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>{(brandName || 'P').slice(0, 1)}</span>
+        <span className="cs-prev-mark u-bg-accent_c-on-accent">{(brandName || 'P').slice(0, 1)}</span>
         <b>{brandName || 'Your brand'}</b>
         <span className="cs-prev-mode">{mode === 'dark' ? 'Dark' : 'Light'}</span>
       </div>
       <div className="cs-prev-card" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-        <small style={{ color: 'var(--text-muted)' }}>Total balance</small>
+        <small className="u-c-text-muted">Total balance</small>
         <div className="cs-prev-num">$12,480.50</div>
         <div style={{ color: 'var(--text-secondary)', fontSize: 11.5 }}>Updated just now</div>
         <div className="cs-prev-row">
-          <span className="cs-prev-btn" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>Deposit</span>
+          <span className="cs-prev-btn u-bg-accent_c-on-accent">Deposit</span>
           <span className="cs-prev-btn" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>Withdraw</span>
         </div>
         <div className="cs-prev-row">

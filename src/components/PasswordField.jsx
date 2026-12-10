@@ -39,7 +39,7 @@ export default function PasswordField({ variant = 'default', style, ...inputProp
 
   if (variant === 'plain') {
     return (
-      <div style={{ position: 'relative' }}>
+      <div className="u-pos-relative">
         <input {...inputProps} type={type} style={{ ...style, paddingRight: 36 }} />
         {toggle}
       </div>

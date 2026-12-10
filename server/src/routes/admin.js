@@ -124,6 +124,15 @@ router.post('/users/:id/reactivate', requireAuth, requirePermission('manageAdmin
   res.json({ user: publicUser(rows[0]) })
 })
 
+// The IDs an account had before "Update existing IDs" replaced them (so a client list search for an old ID still works).
+async function previousUidsFor(ids) {
+  const map = new Map()
+  if (!ids.length) return map
+  const { rows } = await pool.query("SELECT entity_id, old_value FROM id_aliases WHERE kind = 'account' AND entity_id = ANY($1) ORDER BY id", [ids])
+  for (const r of rows) map.set(r.entity_id, [...(map.get(r.entity_id) || []), r.old_value])
+  return map
+}
+
 // Full client roster — AdminUsers.jsx's own page. Demo-generated accounts
 // are included (the UI labels them "Demo"); ?includeDemo=0 returns real only.
 router.get('/users', requireAuth, requireRole('admin'), async (req, res) => {
@@ -132,7 +141,8 @@ router.get('/users', requireAuth, requireRole('admin'), async (req, res) => {
   if (includeDemo === '0' || includeDemo === 'false') conditions.push('is_demo_generated = false')
   if (flagged) conditions.push('flagged_for_review = true')
   const { rows } = await pool.query(`SELECT * FROM users WHERE ${conditions.join(' AND ')} ORDER BY created_at DESC`)
-  res.json({ users: rows.map(publicUser) })
+  const previous = await previousUidsFor(rows.map((r) => r.id))
+  res.json({ users: rows.map((r) => ({ ...publicUser(r), previousUids: previous.get(r.id) || [] })) })
 })
 
 // Staff accounts for the Admin Accounts page. Kept separate from
@@ -146,7 +156,8 @@ router.get('/admins', requireAuth, requirePermission('manageAdmins'), async (req
 router.get('/users/:id', requireAuth, requireRole('admin'), async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id])
   if (!rows[0]) return res.status(404).json({ error: 'User not found.' })
-  res.json({ user: publicUser(rows[0]) })
+  const previous = await previousUidsFor([rows[0].id])
+  res.json({ user: { ...publicUser(rows[0]), previousUids: previous.get(rows[0].id) || [] } })
 })
 
 // Admin assigns/changes a client's tier directly (e.g. after
@@ -266,7 +277,7 @@ router.post('/demo-clients', requireAuth, requirePermission('manageAdmins'), asy
       const email = await demoEmailFor(name, db) // db: sees this batch's own unsaved rows
       const daysAgo = 3 + Math.floor(Math.random() * 120)
       const joinedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
-      const uid = await generateUid('user', joinedAt)
+      const uid = await generateUid('user')
       const referralCode = await generateReferralCode(name, db)
       const plan = planDemoClient({ joinedAt, minBalance, maxBalance })
       const kyc = plan.kycVerified

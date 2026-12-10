@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
-import { getAvailableBalance } from '../utils/balance.js'
+import { getWithdrawableBalance } from '../utils/balance.js'
 import { publicUser } from '../utils/publicUser.js'
 import { logAudit } from '../utils/auditLog.js'
 import { requireOtp } from '../middleware/otp.js'
@@ -17,8 +17,9 @@ const router = Router()
 // (also used by routes/sessions.js to check funds before starting a
 // session — one calculation, not two that could drift).
 router.get('/me/balance', requireAuth, async (req, res) => {
-  const { total, available, pending } = await getAvailableBalance(req.user.id)
-  res.json({ balance: total, available, pending })
+  // `locked` = bonus money that can be traded with but not withdrawn yet; `withdrawable` = what can leave the account.
+  const { total, available, pending, locked, withdrawable } = await getWithdrawableBalance(req.user.id)
+  res.json({ balance: total, available, pending, locked, withdrawable })
 })
 
 // Only the fields a client is allowed to self-edit — role, tier,

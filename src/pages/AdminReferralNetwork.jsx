@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Network, Plus, Minus, Maximize2, Search, ArrowRight } from 'lucide-react'
+import { Plus, Minus, Maximize2, Search, ArrowRight } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { apiRequest } from '../api/client.js'
 import { ALL_TIERS } from '../config/tiers.js'
@@ -147,11 +147,11 @@ export default function AdminReferralNetwork() {
   const sel = picked && nodes?.find((n) => n.id === picked)
 
   return (
-    <Layout>
+    <Layout pageTitle="Referral Network">
       <div className="rn">
         <header className="rn-head">
           <div>
-            <h1 className="dz-title"><Network size={22} /> Referral Network</h1>
+            <h1 className="dz-title">Referral Network</h1>
             <p className="dz-muted">Who invited whom. Read-only: every number is calculated from real records.</p>
           </div>
           <label className="rn-toggle"><input type="checkbox" checked={includeDemo} onChange={(e) => setIncludeDemo(e.target.checked)} /> Include demo clients</label>

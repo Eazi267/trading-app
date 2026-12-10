@@ -12,6 +12,7 @@ const CATEGORY_LABELS = { appeal: 'Transaction Appeal', account: 'Account Issue'
 function publicCase(row) {
   return {
     id: row.id,
+    ref: row.ref || null, // public reference, e.g. XM-T-K7R4-M2QX-9 (the number above is internal and not shown)
     userId: row.user_id,
     userName: row.user_name, // present when joined, see /admin below
     subject: row.subject,

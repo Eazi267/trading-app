@@ -12,7 +12,7 @@ import { pool } from '../db.js'
 // server-side port checks it first on purpose, not as an
 // afterthought.
 export function feeOwedAmount(fee) {
-  if (fee.fee_status === 'paid') return 0
+  if (fee.fee_status === 'paid' || fee.fee_status === 'waived') return 0 // 'waived' (Stage 42): cancelled by an approved support action
   const amount = Number(fee.amount)
   const amountPaid = Number(fee.amount_paid || 0)
   const discountActive =

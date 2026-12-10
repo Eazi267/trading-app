@@ -18,6 +18,9 @@ export async function grantSignupBonus(user) {
     const { rows } = await pool.query('SELECT data FROM settings WHERE id = 1')
     const data = rows[0]?.data || {}
     const amount = Number(data.signupBonusAmount)
+    // In 'first deposit percentage' mode nothing is paid at signup: the bonus comes with the first approved deposit
+    // (see utils/depositBonuses.js).
+    if (data.signupBonusMode === 'first_deposit_percent') return null
     if (data.signupBonusEnabled !== true || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SIGNUP_BONUS) return null
 
     const { rows: inserted } = await pool.query(

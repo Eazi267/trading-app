@@ -24,6 +24,10 @@
      reads as an alert regardless of which accent is active. */
   --danger: #ef4444;
   --danger-bg: #2b1512;
+  --danger-solid: #7f1d1d;
+  --warning: #f5a524;
+  --chart-4: #a78bfa;
+  --chart-5: #fbbf24;
   --shadow-color: rgba(0, 0, 0, 0.5);
   --glow: rgba(229, 73, 61, 0.25);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -48,12 +52,17 @@
   --success-bg: #e7f6ed;
   --danger: #dc2626;
   --danger-bg: #fbe9e6;
+  --danger-solid: #b91c1c;
+  --warning: #b45309;
+  --chart-4: #7c5ce0;
+  --chart-5: #d99a06;
   --shadow-color: rgba(23, 22, 20, 0.08);
   --glow: rgba(214, 57, 46, 0.15);
 }
 
 [data-accent='rose'] {
-  --accent: #d63e6f;
+  --accent: #d23a6a;
+  --on-accent: #ffffff;
   --accent-dark: #ab2f57;
   --accent-bright: #f0568c;
   --accent-bg: #2b1420;
@@ -89,6 +98,16 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
+  --radius-pill: 999px;
+  /* Type scale — every font-size resolves to one of these (Stage 34). */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 15px;
+  --fs-xl: 16px;
+  --fs-2xl: 18px;
+  --fs-3xl: 20px;
 }
 
 body {
@@ -160,7 +179,7 @@ h1, h2, h3,
   gap: 10px;
   padding: 0 6px 24px;
   font-weight: 600;
-  font-size: 17px;
+  font-size: var(--fs-xl);
   color: #f4f4f3;
 }
 
@@ -181,7 +200,7 @@ h1, h2, h3,
 }
 
 .nav-section-label {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -200,7 +219,7 @@ h1, h2, h3,
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   color: #a19d99;
-  font-size: 14px;
+  font-size: var(--fs-md);
   cursor: pointer;
   text-decoration: none;
   margin-bottom: 2px;
@@ -212,11 +231,11 @@ h1, h2, h3,
   margin-left: auto;
   background: var(--accent-bright);
   color: #fff;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
   padding: 3px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   min-width: 16px;
   text-align: center;
 }
@@ -273,7 +292,7 @@ h1, h2, h3,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--accent-bright);
   background: var(--accent-bg);
@@ -316,7 +335,7 @@ h1, h2, h3,
   border-radius: var(--radius-sm);
   background: var(--danger);
   color: #fff;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -333,7 +352,7 @@ h1, h2, h3,
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -362,7 +381,7 @@ h1, h2, h3,
 
 .dropdown-head {
   padding: 12px 16px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   border-bottom: 1px solid var(--border);
 }
@@ -371,7 +390,7 @@ h1, h2, h3,
   display: flex;
   gap: 10px;
   padding: 11px 16px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   border-bottom: 1px solid var(--border);
 }
 
@@ -386,7 +405,7 @@ h1, h2, h3,
   width: 100%;
   text-align: left;
   padding: 11px 14px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text);
   text-decoration: none;
   background: none;
@@ -410,7 +429,7 @@ h1, h2, h3,
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   padding: 16px 32px 0;
 }
@@ -426,45 +445,12 @@ h1, h2, h3,
 }
 
 .page-sub {
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   margin: 0 0 24px;
 }
 
 /* Tickers + stats */
-.ticker-row {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  margin-bottom: 24px;
-  padding-bottom: 4px;
-}
-
-.ticker-card {
-  flex-shrink: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 14px 18px;
-  min-width: 150px;
-  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
-}
-
-.ticker-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-dark);
-}
-
-.ticker-symbol {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.ticker-price {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 19px;
-  margin-top: 2px;
-}
 
 .stats-grid {
   display: grid;
@@ -494,7 +480,7 @@ h1, h2, h3,
 }
 
 .stat-label {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   margin-bottom: 6px;
 }
@@ -523,12 +509,6 @@ h1, h2, h3,
   flex: none;
   background: var(--accent-bg);
   color: var(--accent-bright);
-}
-
-.icon-badge-lg {
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-md);
 }
 
 /* A list row rendered as its own elevated card rather than a table
@@ -569,13 +549,13 @@ h1, h2, h3,
 }
 
 .entity-card-title {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   margin-bottom: 2px;
 }
 
 .entity-card-meta {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   display: flex;
   gap: 10px;
@@ -633,12 +613,12 @@ h1, h2, h3,
 }
 
 .investment-card-tier strong {
-  font-size: 14.5px;
+  font-size: var(--fs-lg);
 }
 
 .investment-card-amount {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 20px;
+  font-size: var(--fs-3xl);
   margin-bottom: 10px;
 }
 
@@ -655,7 +635,7 @@ h1, h2, h3,
   gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -681,7 +661,7 @@ h1, h2, h3,
 
 .panel-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 /* Table — the shared base every <table> in the app inherits, so this
@@ -694,12 +674,12 @@ table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 thead th {
   text-align: left;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -761,7 +741,7 @@ tbody tr:hover td:last-child {
 }
 
 .status-pill {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: var(--radius-xl);
@@ -769,29 +749,11 @@ tbody tr:hover td:last-child {
   color: var(--accent-bright);
 }
 
-.star-toggle-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  transition: color 0.16s var(--ease), transform 0.16s var(--ease);
-}
-
-.star-toggle-btn:hover {
-  transform: scale(1.15);
-}
-
-.star-toggle-btn:active {
-  transform: scale(0.95);
-}
-
 .empty-state {
   padding: 40px 20px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 .empty-state svg {
@@ -811,7 +773,7 @@ tbody tr:hover td:last-child {
   border-radius: var(--radius-sm);
   border: none;
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: white;
   transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), filter 0.16s var(--ease), background 0.16s var(--ease);
@@ -917,12 +879,12 @@ tbody tr:hover td:last-child {
 }
 
 .configurator-head h2 {
-  font-size: 17px;
+  font-size: var(--fs-xl);
   margin: 0;
 }
 
 .configurator-head p {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   margin: 4px 0 0;
 }
@@ -946,7 +908,7 @@ tbody tr:hover td:last-child {
 }
 
 .configurator-section h3 {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -970,7 +932,7 @@ tbody tr:hover td:last-child {
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -1003,7 +965,7 @@ tbody tr:hover td:last-child {
 .swatch-sapphire { background: linear-gradient(150deg, #60a5fa, #2563eb); }
 
 .configurator-note {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1066,7 +1028,7 @@ tbody tr:hover td:last-child {
 }
 
 .login-hero-brand {
-  font-size: 20px;
+  font-size: var(--fs-3xl);
   font-weight: 600;
 }
 
@@ -1079,7 +1041,7 @@ tbody tr:hover td:last-child {
 
 .login-hero p {
   color: rgba(255, 255, 255, 0.75);
-  font-size: 15px;
+  font-size: var(--fs-lg);
   max-width: 380px;
   line-height: 1.6;
 }
@@ -1095,14 +1057,14 @@ tbody tr:hover td:last-child {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: rgba(255, 255, 255, 0.85);
 }
 
 .login-hero-foot {
   position: relative;
   z-index: 1;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -1127,13 +1089,13 @@ tbody tr:hover td:last-child {
 }
 
 .login-sub {
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   margin: 0 0 24px;
 }
 
 .login-card label {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   margin-bottom: 6px;
 }
@@ -1160,7 +1122,7 @@ tbody tr:hover td:last-child {
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-md);
   transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
 
@@ -1185,7 +1147,7 @@ tbody tr:hover td:last-child {
   border-radius: var(--radius-sm);
   background: linear-gradient(135deg, var(--accent-bright), var(--accent-dark));
   color: white;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
   margin-top: 6px;
@@ -1210,7 +1172,7 @@ tbody tr:hover td:last-child {
   border: 1px solid var(--accent-dark);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   margin-bottom: 16px;
 }
 
@@ -1227,7 +1189,7 @@ tbody tr:hover td:last-child {
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
 }
@@ -1278,7 +1240,7 @@ tbody tr:hover td:last-child {
 
 .demo-note {
   text-align: center;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   margin-top: 22px;
   line-height: 1.6;
@@ -1321,7 +1283,7 @@ tbody tr:hover td:last-child {
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  font-size: 17px;
+  font-size: var(--fs-xl);
 }
 
 .home-nav-mark {
@@ -1343,7 +1305,7 @@ tbody tr:hover td:last-child {
 
 .home-nav-login {
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   text-decoration: none;
 }
 
@@ -1384,13 +1346,10 @@ tbody tr:hover td:last-child {
     gap: 8px;
   }
   .home-nav-login {
-    font-size: 12.5px;
-  }
-  .tx-layout {
-    grid-template-columns: 1fr !important;
+    font-size: var(--fs-sm);
   }
   .responsive-grid-2 {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
   }
 
   /* Dense data tables (Portfolio, session history, admin overviews)
@@ -1547,9 +1506,6 @@ tbody tr:hover td:last-child {
 }
 
 .fade-in-up-1 { animation-delay: 0.03s; }
-.fade-in-up-2 { animation-delay: 0.09s; }
-.fade-in-up-3 { animation-delay: 0.15s; }
-.fade-in-up-4 { animation-delay: 0.21s; }
 
 /* Reusable "pill" tab switcher — used anywhere two or three closely
    related modes live side by side (Deposit/Withdraw being the first
@@ -1573,7 +1529,7 @@ tbody tr:hover td:last-child {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   font-family: inherit;
   border-radius: var(--radius-sm);
@@ -1625,8 +1581,8 @@ tbody tr:hover td:last-child {
 .chat-bubble {
   max-width: 72%;
   padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 13.5px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
   line-height: 1.5;
   animation: fadeSlideUp 0.25s var(--ease) both;
 }
@@ -1647,7 +1603,7 @@ tbody tr:hover td:last-child {
 }
 
 .chat-bubble-meta {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   margin-top: 5px;
   opacity: 0.65;
 }
@@ -1663,12 +1619,12 @@ tbody tr:hover td:last-child {
   flex: 1;
   resize: none;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   min-height: 42px;
   max-height: 120px;
 }
@@ -1680,7 +1636,7 @@ tbody tr:hover td:last-child {
   position: relative;
   width: 40px;
   height: 22px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: none;
   background: var(--border);
   cursor: pointer;
@@ -1718,7 +1674,7 @@ tbody tr:hover td:last-child {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .mini-donut-legend-item {
@@ -1732,29 +1688,6 @@ tbody tr:hover td:last-child {
   height: 10px;
   border-radius: 3px;
   flex-shrink: 0;
-}
-
-.position-pill-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 16px 20px;
-}
-
-.position-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 13px;
-  transition: border-color 0.15s ease;
-}
-
-.position-pill:hover {
-  border-color: var(--accent);
 }
 
 .skeleton {
@@ -1814,12 +1747,12 @@ tbody tr:hover td:last-child {
 }
 
 .toast-title {
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .toast-message {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   margin-top: 2px;
 }
@@ -1876,3 +1809,10 @@ tbody tr:hover td:last-child {
   background: var(--accent-bright);
   transition: width 1s linear;
 }
+
+/* Personal accent swatches in LIGHT mode. The blocks above are tuned for dark mode (dark tinted --accent-bg, light
+   --accent-bright), which made chips and accent text unreadable on white. These keep each swatch's hue but use a light
+   tint for backgrounds and a deeper shade for accent-coloured text (all checked at 4.5:1 or better). */
+[data-theme='light'][data-accent='rose'] { --accent-bright: #c2295a; --accent-bg: #fae6ec; --glow: rgba(210, 58, 106, 0.18); }
+[data-theme='light'][data-accent='amber'] { --accent-bright: #945f1d; --accent-bg: #faf1e5; --glow: rgba(214, 138, 45, 0.18); }
+[data-theme='light'][data-accent='sapphire'] { --accent-bright: #0b5fe9; --accent-bg: #e2ecfd; --glow: rgba(59, 130, 246, 0.18); }

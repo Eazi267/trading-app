@@ -52,7 +52,7 @@ export default function ForgotPassword() {
 
         {done ? (
           <>
-            <p style={{ fontSize: 14 }}>Your password has been changed and you were signed out everywhere else. You can log in with the new one now.</p>
+            <p className="u-fs-14">Your password has been changed and you were signed out everywhere else. You can log in with the new one now.</p>
             <Link to="/login" className="btn-primary" style={{ textAlign: 'center', textDecoration: 'none' }}>Go to login <ArrowRight size={16} /></Link>
           </>
         ) : step === 'email' ? (
@@ -79,7 +79,7 @@ export default function ForgotPassword() {
             <PasswordField value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} required />
             <button type="submit" className="btn-primary" disabled={busy}>Change password <ArrowRight size={16} /></button>
             <p className="demo-note">
-              No code? <a href="#" onClick={(e) => { e.preventDefault(); requestCode() }} style={{ color: 'var(--accent-bright)' }}>Send it again</a> (you can ask once a minute).
+              No code? <a href="#" onClick={(e) => { e.preventDefault(); requestCode() }} className="u-c-accent-bright">Send it again</a> (you can ask once a minute).
             </p>
           </>
         )}

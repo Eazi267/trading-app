@@ -1,13 +1,15 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { fetchEvidence, forgetEvidence } from '../components/EvidenceImages.jsx'
 import { useState, useEffect } from 'react'
 import CopyButton from '../components/CopyButton.jsx'
 import { PhoneTabs, SwipeCards } from '../components/PhoneKit.jsx'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
-import { ArrowDownCircle, ArrowUpCircle, Inbox, Check, X, Clock, Hourglass, Wallet, Bitcoin, Landmark, Coins, Camera, ChevronDown, Receipt, ArrowRight } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, Inbox, Check, X, Clock, Hourglass, Wallet, Bitcoin, Landmark, Coins, Camera, ChevronDown, Receipt, ArrowRight, Lock } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import ScreenshotUploader from '../components/ScreenshotUploader.jsx'
+import BonusOffers from '../components/BonusOffers.jsx'
 import TransactionDetailModal from '../components/TransactionDetailModal.jsx'
 import { useApp, getFeeOwedAmount } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -31,6 +33,7 @@ function formatDate(iso) {
 }
 
 function formatType(type) {
+  if (type === 'adjustment') return 'Account adjustment'
   return type
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -44,7 +47,7 @@ function StatCard({ icon: Icon, label, value, formatter, equivalent }) {
       <div className="hero-stat-icon"><Icon size={17} /></div>
       <div className="hero-stat-label">{label}</div>
       <div className="hero-stat-value">{formatter(animated)}</div>
-      {equivalent && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>{equivalent}</div>}
+      {equivalent && <div className="u-fs-11_5_c-text-muted_mt-2">{equivalent}</div>}
     </div>
   )
 }
@@ -61,6 +64,7 @@ function AdminKpi({ icon: Icon, label, value, formatter, alert }) {
 }
 
 function AdminTransactionsView() {
+  const { t: tr } = useLanguage()
   const { transactions, approveTransaction, rejectTransaction, correctTransactionAmount, isSessionUnlocked } = useApp()
   const pending = transactions.filter((t) => t.status === 'pending')
   const resolved = transactions.filter((t) => t.status !== 'pending').slice(0, 15)
@@ -100,7 +104,7 @@ function AdminTransactionsView() {
   return (
     <>
       <header className="dz-head">
-        <h1 className="dz-title">Deposits &amp; Withdrawals</h1>
+        <h1 className="dz-title">{tr('Deposits & Withdrawals')}</h1>
         <div className="dz-muted">Approve, reject, and analyze every client deposit, withdrawal, and pending profit release.</div>
       </header>
 
@@ -149,7 +153,7 @@ function AdminTransactionsView() {
                   <span className="rf-who">
                     <strong>
                       <Link to={`/admin/users/${t.userId}`} className="ad-link">{t.userName}</Link>
-                      {t.clientConfirmed && <span className="rq-badge">Awaiting review</span>}
+                      {t.clientConfirmed && <span className="rq-badge">{tr('Awaiting review')}</span>}
                     </strong>
                     <span className="dz-muted">
                       <b className={'rq-type rq-type-' + t.type}>{{ session_settlement: 'Settlement', capped_profit_release: 'Profit release', fee_payment: 'Fee' }[t.type] || formatType(t.type)}</b> · {formatDate(t.date)}
@@ -159,9 +163,21 @@ function AdminTransactionsView() {
                     {t.type === 'fee_payment' && (
                       <span className="dz-muted">{t.spilloverAmount > 0
                         ? `${formatMoney(t.amount - t.spilloverAmount)} to Fee Balance, ${formatMoney(t.spilloverAmount)} spills over`
-                        : 'Applied to Fee Balance'}</span>
+                        : tr('Applied to Fee Balance')}</span>
                     )}
-                    {isLockedExcess && <span className="rq-note">Needs a paid unlock fee before release</span>}
+                    {t.type === 'deposit' && Array.isArray(t.details?.bonusOffers) && t.details.bonusOffers.length > 0 && (() => {
+                      // The offers saved on the deposit when it was submitted (only eligible ones are saved). The bigger one is paid.
+                      const offers = [...t.details.bonusOffers].sort((x, y) => Number(y.estimatedBonus) - Number(x.estimatedBonus) || (x.kind === 'first_deposit' ? -1 : 1))
+                      const [win, ...rest] = offers
+                      const label = (o) => `${o.kind === 'first_deposit' ? 'First-deposit bonus' : o.name} ${Number(o.percent)}%`
+                      return (
+                        <span className="rq-note">
+                          Bonus on approval: {label(win)}, about {formatMoney(Number(win.estimatedBonus))}, worked out on the amount you confirm.
+                          {rest.length > 0 && ` Also eligible: ${rest.map((o) => `${label(o)} (about ${formatMoney(Number(o.estimatedBonus))})`).join(', ')}. Only the larger is paid.`}
+                        </span>
+                      )
+                    })()}
+                    {isLockedExcess && <span className="rq-note">{tr('Needs a paid unlock fee before release')}</span>}
                     {wasCorrected && (
                       <span className="rq-note">
                         Requested {formatMoney(t.requestedAmount)} → confirmed {formatMoney(t.amount)}
@@ -194,22 +210,22 @@ function AdminTransactionsView() {
 
                   {isCorrecting && (
                     <div className="rq-correct">
-                      <p className="dz-muted st-hint" style={{ marginTop: 0 }}>
+                      <p className="dz-muted st-hint u-mt-0">
                         Fix this before approving if the client sent more or less than they requested. The amount below is what actually lands on their balance, not what they typed.
                       </p>
-                      {correctionError && <div className="form-error" style={{ marginBottom: 10 }}>{correctionError}</div>}
+                      {correctionError && <div className="form-error u-mb-10">{correctionError}</div>}
                       <div className="st-form">
                         <label className="st-f">
                           <span className="pg-label">Actual amount received (USD)</span>
                           <input className="pg-field" type="number" value={correctionDraft.amount} onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, amount: e.target.value }))} />
                         </label>
                         <label className="st-f">
-                          <span className="pg-label">Note (optional)</span>
+                          <span className="pg-label">{tr('Note (optional)')}</span>
                           <input className="pg-field" type="text" value={correctionDraft.note} onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, note: e.target.value }))} placeholder="e.g. network fee deducted" />
                         </label>
                       </div>
                       <ScreenshotUploader
-                        label="Evidence (transaction hash, wallet balance, bank receipt, etc.)"
+                        label={tr('Evidence (transaction hash, wallet balance, bank receipt, etc.)')}
                         images={correctionDraft.screenshots}
                         onChange={(screenshots) => setCorrectionDraft((prev) => ({ ...prev, screenshots }))}
                       />
@@ -230,7 +246,7 @@ function AdminTransactionsView() {
         <div className="dz-main">
           <div className={'dz-card' + aon('resolved')}>
             <div className="dz-card-head">
-              <h3>Recently resolved</h3>
+              <h3>{tr('Recently resolved')}</h3>
             </div>
             {resolved.length === 0 ? (
               <div className="dz-empty">Nothing resolved yet.</div>
@@ -257,12 +273,12 @@ function AdminTransactionsView() {
         <aside className="dz-side">
           <div className={'dz-card' + aon('chart')}>
             <div className="dz-card-head"><h3>Deposits vs withdrawals</h3></div>
-            <div className="dz-ranges" role="tablist" aria-label="Range" style={{ marginBottom: 8 }}>
+            <div className="dz-ranges u-mb-8" role="tablist" aria-label={tr('Range')}>
               {[7, 14, 30, 60].map((d) => (
                 <button key={d} type="button" role="tab" aria-selected={trendDays === d} className={'dz-range' + (trendDays === d ? ' on' : '')} onClick={() => setTrendDays(d)}>{d}d</button>
               ))}
             </div>
-            <div className="ad-legend"><span><i style={{ background: 'var(--success)' }} />Deposits</span><span><i style={{ background: 'var(--danger)' }} />Withdrawals</span></div>
+            <div className="ad-legend"><span><i className="u-bg-success" />{tr('Deposits')}</span><span><i className="u-bg-danger" />{tr('Withdrawals')}</span></div>
             <ResponsiveContainer width="100%" height={210}>
               <BarChart data={trend} margin={{ top: 6, right: 4, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="2 5" stroke="var(--border)" vertical={false} />
@@ -295,8 +311,11 @@ function depositAddressOf(text) {
 }
 
 export default function Transactions() {
-  const { transactions, addTransaction, payFeeBalance, accountBalance, getOutstandingFees } = useApp()
+  const { t: tr } = useLanguage()
+  const { transactions, addTransaction, payFeeBalance, accountBalance, getOutstandingFees, getBalanceBreakdown } = useApp()
   const { currentUser, flagForReview } = useAuth()
+  // A locked bonus can be traded with but not withdrawn (Stage 41): the Withdraw tab says how much can leave.
+  const { lockedBonus, withdrawable: withdrawableNow } = getBalanceBreakdown(currentUser.id)
   const { settings } = useSettings()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -327,7 +346,7 @@ export default function Transactions() {
 
   if (currentUser.role === 'admin') {
     return (
-      <Layout pageTitle="Deposits & Withdrawals">
+      <Layout pageTitle={tr('Deposits & Withdrawals')}>
         <AdminTransactionsView />
       </Layout>
     )
@@ -420,13 +439,13 @@ export default function Transactions() {
   }
 
   const { dataReady: _dataReady } = useApp()
-  if (!_dataReady) return <Layout pageTitle="Deposit / Withdraw"><PageSkeleton /></Layout>
+  if (!_dataReady) return <Layout pageTitle={tr('Deposit / Withdraw')}><PageSkeleton /></Layout>
 
   return (
-    <Layout pageTitle="Deposit / Withdraw">
+    <Layout pageTitle={tr('Deposit / Withdraw')}>
       <header className="dz-head">
-        <h1 className="dz-title">Deposit / Withdraw</h1>
-        <div className="dz-muted" style={{ maxWidth: 720 }}>
+        <h1 className="dz-title">{tr('Deposit / Withdraw')}</h1>
+        <div className="dz-muted u-maxw-720">
           {feeMode
             ? "Send funds toward your outstanding fee — pick how you're sending it below, same as any other deposit."
             : 'Fund your account or request a payout — every request is reviewed by your account manager before it touches your balance.'}
@@ -436,7 +455,7 @@ export default function Transactions() {
       <PhoneTabs label="Request sections" value={ptab} onChange={setPtab} options={[{ id: 'request', label: 'New request' }, { id: 'recent', label: 'Recent' }]} />
       <div className="dz-grid pg-tx">
         <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
-          <div className="dz-card-head" style={{ marginBottom: 14 }}>
+          <div className="dz-card-head u-mb-14">
             {feeMode ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, width: '100%' }}>
                 <ArrowDownCircle size={15} style={{ color: 'var(--success)' }} /> Paying toward your Fee Balance
@@ -457,12 +476,12 @@ export default function Transactions() {
           </div>
           {!feeMode && activeTab === 'deposit' && feeOwedNow > 0 && (
             <button type="button" className="fee-switch" onClick={enterFeeMode}>
-              <Receipt size={14} /> You owe {formatCurrency(feeOwedNow, 'USD')} in fees <span>Pay fee instead <ArrowRight size={13} /></span>
+              <Receipt size={14} /> You owe {formatCurrency(feeOwedNow, 'USD')} in fees <span>{tr('Pay fee instead')} <ArrowRight size={13} /></span>
             </button>
           )}
 
           <div>
-            <label className="pg-label" htmlFor="tx-amount">Amount (USD)</label>
+            <label className="pg-label" htmlFor="tx-amount">{tr('Amount (USD)')}</label>
             <input
               id="tx-amount"
               type="number"
@@ -473,7 +492,7 @@ export default function Transactions() {
               className="pg-input pg-input-xl"
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <span className="u-fs-12_c-text-muted">
                 {amount && parseFloat(amount) > 0 && equivCurrency !== 'USD'
                   ? `≈ ${formatCurrency(parseFloat(amount), equivCurrency)}`
                   : 'Show equivalent in'}
@@ -487,31 +506,38 @@ export default function Transactions() {
               </select>
             </div>
             {activeTab === 'deposit' && (settings.depositMin || settings.depositMax) && (
-              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 14px' }}>
+              <p className="u-fs-11_5_c-text-muted_m-0-0-14">
                 {settings.depositMin ? `Min ${formatMoney(settings.depositMin)}` : ''}{settings.depositMin && settings.depositMax ? ' · ' : ''}{settings.depositMax ? `Max ${formatMoney(settings.depositMax)}` : ''}
               </p>
             )}
             {activeTab === 'withdraw' && (settings.withdrawalMin || settings.withdrawalMax) && (
-              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 14px' }}>
+              <p className="u-fs-11_5_c-text-muted_m-0-0-14">
                 {settings.withdrawalMin ? `Min ${formatMoney(settings.withdrawalMin)}` : ''}{settings.withdrawalMin && settings.withdrawalMax ? ' · ' : ''}{settings.withdrawalMax ? `Max ${formatMoney(settings.withdrawalMax)}` : ''}
               </p>
             )}
 
             {formError && <div className="form-error" style={{ margin: '-8px 0 14px' }}>{formError}</div>}
 
+            {activeTab === 'deposit' && !feeMode && <BonusOffers amount={amount} />}
+            {activeTab === 'withdraw' && lockedBonus > 0 && (
+              <p className="bo-note" style={{ margin: '-6px 0 14px' }}>
+                <Lock size={12} /> {tr('Withdrawable now')}: <b className="mono">{formatMoney(withdrawableNow)}</b> · {tr('Locked bonus')}: <b className="mono">{formatMoney(lockedBonus)}</b>
+              </p>
+            )}
+
             {activeTab === 'deposit' ? (
               <>
                 {settings.depositInstructions && (
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '-4px 0 14px' }}>{settings.depositInstructions}</p>
+                  <p className="u-fs-12_c-text-muted_m-4-0-14">{settings.depositInstructions}</p>
                 )}
                 {parseFloat(amount) >= LARGE_ACCOUNT_THRESHOLD && (
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '-4px 0 14px' }}>
+                  <p className="u-fs-12_c-text-muted_m-4-0-14">
                     Deposits this size are set up personally — your account manager will reach out directly.
                   </p>
                 )}
                 {enabledDepositMethods.length > 0 && (
-                  <div style={{ marginBottom: 6 }}>
-                    <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'block', marginBottom: 8 }}>
+                  <div className="u-mb-6">
+                    <label className="u-x5klzse">
                       How you're sending funds
                     </label>
                     <MethodPicker methods={enabledDepositMethods} selected={depositMethod} onSelect={setDepositMethod} chain={depositChain} onChainSelect={setDepositChain} />
@@ -519,7 +545,7 @@ export default function Transactions() {
                       <select
                         value={depositChain}
                         onChange={(e) => setDepositChain(e.target.value)}
-                        className="pg-field" style={{ marginBottom: 10 }}
+                        className="pg-field u-mb-10"
                       >
                         {CRYPTO_CHAINS[depositMethod].map((chain) => (
                           <option key={chain} value={chain}>{chain}</option>
@@ -530,7 +556,7 @@ export default function Transactions() {
                       <div className="dep-info">
                         <div className="dep-info-text">{settings.cryptoDepositInfo[depositMethod][depositChain]}</div>
                         <div className="dep-info-actions">
-                          <span className="dep-copy"><CopyButton value={depositAddressOf(settings.cryptoDepositInfo[depositMethod][depositChain]) || settings.cryptoDepositInfo[depositMethod][depositChain]} label="Copy address" size={14} /> Copy address</span>
+                          <span className="dep-copy"><CopyButton value={depositAddressOf(settings.cryptoDepositInfo[depositMethod][depositChain]) || settings.cryptoDepositInfo[depositMethod][depositChain]} label={tr('Copy address')} size={14} /> {tr('Copy address')}</span>
                         </div>
                       </div>
                     )}
@@ -538,7 +564,7 @@ export default function Transactions() {
                       type="text"
                       value={depositReference}
                       onChange={(e) => setDepositReference(e.target.value)}
-                      placeholder="Reference or note (optional)"
+                      placeholder={tr('Reference or note (optional)')}
                       className="pg-field"
                     />
                     <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '6px 0 0' }}>
@@ -553,21 +579,21 @@ export default function Transactions() {
             ) : (
               <>
                 {settings.withdrawalInstructions && (
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '-4px 0 14px' }}>{settings.withdrawalInstructions}</p>
+                  <p className="u-fs-12_c-text-muted_m-4-0-14">{settings.withdrawalInstructions}</p>
                 )}
                 {needsKyc && (
-                  <p style={{ fontSize: 12, color: 'var(--accent-bright)', margin: '-4px 0 14px' }}>
-                    Withdrawals require identity verification. <Link to="/kyc" style={{ color: 'inherit', textDecoration: 'underline' }}>Verify your identity</Link> first.
+                  <p className="u-fs-12_c-accent-bright_m-4-0-14">
+                    Withdrawals require identity verification. <Link to="/kyc" style={{ color: 'inherit', textDecoration: 'underline' }}>{tr('Verify your identity')}</Link> first.
                   </p>
                 )}
                 {hasOutstandingFee && (
-                  <p style={{ fontSize: 12, color: 'var(--accent-bright)', margin: '-4px 0 14px' }}>
+                  <p className="u-fs-12_c-accent-bright_m-4-0-14">
                     You have an outstanding fee. <Link to="/balance" style={{ color: 'inherit', textDecoration: 'underline' }}>Clear it from your Fee Balance</Link> before withdrawing.
                   </p>
                 )}
                 {enabledWithdrawalMethods.length > 0 && (
-                  <div style={{ marginBottom: 6 }}>
-                    <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'block', marginBottom: 8 }}>
+                  <div className="u-mb-6">
+                    <label className="u-x5klzse">
                       Payout method
                     </label>
                     <MethodPicker
@@ -575,12 +601,12 @@ export default function Transactions() {
                       selected={withdrawalMethod} onSelect={setWithdrawalMethod} chain={withdrawalChain} onChainSelect={setWithdrawalChain}
                     />
                     {withdrawalMethod === 'bank' && currentUser.kycEnhanced?.status !== 'verified' ? (
-                      <p style={{ fontSize: 12, color: 'var(--accent-bright)', margin: 0 }}>
+                      <p className="u-fs-12_c-accent-bright_m-0">
                         Bank withdrawal needs enhanced verification.{' '}
                         <Link to="/kyc" style={{ color: 'inherit', textDecoration: 'underline' }}>Submit it</Link> first.
                       </p>
                     ) : withdrawalMethod !== 'bank' && !boundWallet ? (
-                      <p style={{ fontSize: 12, color: 'var(--accent-bright)', margin: 0 }}>
+                      <p className="u-fs-12_c-accent-bright_m-0">
                         Bind a withdrawal wallet before your first crypto withdrawal — it's a one-time setup.{' '}
                         <Link to="/settings" style={{ color: 'inherit', textDecoration: 'underline' }}>Bind one now</Link>.
                       </p>
@@ -597,7 +623,7 @@ export default function Transactions() {
                           <select
                             value={withdrawalChain}
                             onChange={(e) => setWithdrawalChain(e.target.value)}
-                            className="pg-field" style={{ marginBottom: 10 }}
+                            className="pg-field u-mb-10"
                           >
                             {CRYPTO_CHAINS[withdrawalMethod].map((chain) => (
                               <option key={chain} value={chain}>{chain}</option>
@@ -608,11 +634,11 @@ export default function Transactions() {
                           type="text"
                           value={destinationAddress}
                           onChange={(e) => setDestinationAddress(e.target.value)}
-                          placeholder={withdrawalMethod === 'bank' ? 'Account number, bank name' : 'Wallet address'}
+                          placeholder={withdrawalMethod === 'bank' ? 'Account number, bank name' : tr('Wallet address')}
                           className="pg-field"
                         />
                         {CRYPTO_CHAINS[withdrawalMethod] && (
-                          <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>
+                          <p className="u-fs-11_c-text-muted_m-6-0-0">
                             Double-check the address matches the {withdrawalChain} network — funds sent to the wrong network can't be recovered.
                           </p>
                         )}
@@ -630,28 +656,28 @@ export default function Transactions() {
 
         <aside className="dz-side">
           <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
-            <div className="dz-label"><Wallet size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Your balance (approved only)</div>
+            <div className="dz-label"><Wallet size={13} style={{ marginRight: 6, verticalAlign: -2 }} />{tr('Your balance (approved only)')}</div>
             <div className="dz-num mono">{formatMoney(accountBalance)}</div>
             {defaultCurrency.code !== 'USD' && <div className="dz-muted">≈ {formatCurrency(accountBalance, defaultCurrency.code)}</div>}
-            <div className="dz-label" style={{ marginTop: 14 }}><Hourglass size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Pending requests</div>
+            <div className="dz-label u-mt-14"><Hourglass size={13} style={{ marginRight: 6, verticalAlign: -2 }} />Pending requests</div>
             <div className="dz-num mono">{myPendingCount}</div>
           </div>
           <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
-            <div className="dz-card-head"><h3>How it works</h3></div>
+            <div className="dz-card-head"><h3>{tr('How it works')}</h3></div>
             <ol className="pg-steps">
-              <li><b>1</b><span>Submit your request here.</span></li>
+              <li><b>1</b><span>{tr('Submit your request here.')}</span></li>
               <li><b>2</b><span>{activeTab === 'withdraw' && !feeMode ? 'We check your details and wallet.' : 'Send funds as arranged with your account manager.'}</span></li>
-              <li><b>3</b><span>Your account manager reviews it.</span></li>
-              <li><b>4</b><span>Once approved, your balance updates.</span></li>
+              <li><b>3</b><span>{tr('Your account manager reviews it.')}</span></li>
+              <li><b>4</b><span>{tr('Once approved, your balance updates.')}</span></li>
             </ol>
           </div>
         </aside>
       </div>
 
       <div className={'dz-card pk-sec' + (ptab === 'recent' ? ' on' : '')}>
-        <div className="dz-card-head"><h3>Your recent requests</h3><Link to="/transaction-history">Full history <ArrowRight size={12} /></Link></div>
+        <div className="dz-card-head"><h3>{tr('Your recent requests')}</h3><Link to="/transaction-history">{tr('Full history')} <ArrowRight size={12} /></Link></div>
           {myRequests.length === 0 ? (
-            <div className="dz-empty">No requests yet.</div>
+            <div className="dz-empty">{tr('No requests yet.')}</div>
           ) : (
             <div className="stagger-in">
               {myRequests.slice(0, 12).map((t) => {
@@ -659,8 +685,7 @@ export default function Transactions() {
                 return (
                   <div
                     key={t.id}
-                    className={'entity-card ' + (t.status !== 'approved' ? 'entity-card-accent-pending' : t.type === 'deposit' ? 'entity-card-accent-profit' : '')}
-                    style={{ cursor: 'pointer' }}
+                    className={'entity-card ' + (t.status !== 'approved' ? 'entity-card-accent-pending' : t.type === 'deposit' ? 'entity-card-accent-profit' : '') + ' u-cur-pointer'}
                     onClick={() => setViewingTx(t)}
                   >
                     <div className="icon-badge"><RequestTypeIcon type={t.type} /></div>
@@ -669,17 +694,17 @@ export default function Transactions() {
                       <div className="entity-card-meta">
                         <span>{formatDate(t.date)}</span>
                         {t.status === 'pending' && t.clientConfirmed && (
-                          <span style={{ color: 'var(--accent-bright)' }}>Proof submitted — awaiting review</span>
+                          <span className="u-c-accent-bright">{tr('Proof submitted — awaiting review')}</span>
                         )}
                         {wasCorrected && (
-                          <span style={{ color: 'var(--accent-bright)' }}>
+                          <span className="u-c-accent-bright">
                             You requested {formatMoney(t.requestedAmount)} — your account manager confirmed {formatMoney(t.amount)} was received
                           </span>
                         )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flex: 'none' }}>
-                      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 15 }}>{formatMoney(t.amount)}</div>
+                    <div className="u-xuh9xj3">
+                      <div className="mono-inline" style={{ fontSize: 15 }}>{formatMoney(t.amount)}</div>
                       <span className={'status-pill status-' + t.status}>{t.status}</span>
                     </div>
                   </div>
@@ -687,7 +712,7 @@ export default function Transactions() {
               })}
             </div>
           )}
-        <p className="dz-muted" style={{ marginTop: 10 }}>
+        <p className="dz-muted u-mt-10">
           Looking for your complete account activity, including session results and fees? See{' '}
           <Link to="/transaction-history" style={{ color: 'var(--accent-bright)' }}>Transaction History</Link>.
         </p>

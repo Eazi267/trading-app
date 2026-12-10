@@ -7,7 +7,7 @@ const money = (n) => Number(n).toLocaleString(undefined, { style: 'currency', cu
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))}`
 const tone = (n) => (n > 0 ? 'pnl-up' : n < 0 ? 'pnl-down' : '')
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
-const COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', '#a78bfa', '#fbbf24']
+const COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', 'var(--chart-4)', 'var(--chart-5)']
 
 // Phone-only Performance screen. One headline number, a strip of periods, then three tabs
 // (Growth / Trades / Activity) so each screen holds one thing. Same data as the desktop page.

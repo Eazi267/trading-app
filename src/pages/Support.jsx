@@ -1,6 +1,7 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useEffect, useRef, useState } from 'react'
 import CopyButton from '../components/CopyButton.jsx'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { LifeBuoy, Send, Plus, CheckCircle2, RotateCcw, Receipt, ChevronLeft, ChevronRight, ArrowDownCircle, ArrowUpCircle, TrendingUp, Wallet, ShieldCheck, Gift, HelpCircle } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -14,6 +15,7 @@ function formatTime(iso) {
 }
 
 export default function Support() {
+  const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
   const { myCases, createCase, sendCaseMessage, setCaseStatus, markCaseReadByClient } = useSupport()
   const [searchParams] = useSearchParams()
@@ -72,10 +74,10 @@ export default function Support() {
   }
 
   return (
-    <Layout pageTitle="Support">
+    <Layout pageTitle={tr('Support')}>
       <header className="dz-head">
-        <h1 className="dz-title">Support</h1>
-        <div className="dz-muted">Open a case for anything you need help with. Each one is tracked separately, with replies landing here and in your notifications.</div>
+        <h1 className="dz-title">{tr('Support')}</h1>
+        <div className="dz-muted">{tr('Open a case for anything you need help with. Each one is tracked separately, with replies landing here and in your notifications.')}</div>
       </header>
 
       <div className={'sp-grid' + (phoneOpen ? ' sp-open' : '')}>
@@ -87,7 +89,7 @@ export default function Support() {
             </button>
           </div>
           {myCases.length === 0 ? (
-            <div className="dz-empty"><LifeBuoy size={20} /><br />No cases yet.</div>
+            <div className="dz-empty"><LifeBuoy size={20} /><br />{tr('No cases yet.')}</div>
           ) : (
             <div className="sp-cases">
               {myCases.map((c) => {
@@ -96,7 +98,7 @@ export default function Support() {
                   <button key={c.id} type="button" className={'sp-case' + (c.id === selectedCaseId ? ' on' : '')} onClick={() => { setSelectedCaseId(c.id); setPhoneOpen(true) }}>
                     <div className="sp-case-top">
                       <strong>{c.subject}</strong>
-                      {c.unreadForClient && <span className="sp-dot" aria-label="Unread reply" />}
+                      {c.unreadForClient && <span className="sp-dot" aria-label={tr('Unread reply')} />}
                     </div>
                     <div className="sp-case-meta">
                       <span className={'status-pill status-' + (c.status === 'resolved' ? 'approved' : 'pending')}>{c.status}</span>
@@ -111,13 +113,13 @@ export default function Support() {
         </div>
 
         <div className="dz-card sp-pane">
-          <button type="button" className="pk-back" onClick={() => setPhoneOpen(false)}><ChevronLeft size={18} /> All cases</button>
+          <button type="button" className="pk-back" onClick={() => setPhoneOpen(false)}><ChevronLeft size={18} /> {tr('All cases')}</button>
           {showNewCase ? (
             <>
-              <div className="dz-card-head"><h3><Plus size={15} className="st-ico" />New case</h3></div>
+              <div className="dz-card-head"><h3><Plus size={15} className="st-ico" />{tr('New case')}</h3></div>
               {!topic ? (
                 <div className="sp-menu">
-                  <p className="dz-muted sp-menu-lead">What do you need help with?</p>
+                  <p className="dz-muted sp-menu-lead">{tr('What do you need help with?')}</p>
                   {SUPPORT_TOPICS.map((t) => {
                     const Icon = TOPIC_ICONS[t.id] || HelpCircle
                     return (
@@ -131,7 +133,7 @@ export default function Support() {
                 </div>
               ) : !sub ? (
                 <div className="sp-menu">
-                  <button type="button" className="sp-crumb" onClick={() => setTopicId(null)}><ChevronLeft size={15} /> All topics</button>
+                  <button type="button" className="sp-crumb" onClick={() => setTopicId(null)}><ChevronLeft size={15} /> {tr('All topics')}</button>
                   <p className="dz-muted sp-menu-lead">{topic.label}: what is happening?</p>
                   {topic.subs.map((o) => (
                     <button key={o.id} type="button" className="sp-opt sp-opt-sub" onClick={() => { setSub(o); setNewCategory(o.category || topic.category) }}>
@@ -146,31 +148,31 @@ export default function Support() {
                   <div className="sp-picked"><span className="dz-muted">{topic.label}</span><strong>{sub.label}</strong></div>
                   <div className="st-form">
                     <label className="st-f st-wide">
-                      <span className="pg-label">Tell us more</span>
+                      <span className="pg-label">{tr('Tell us more')}</span>
                       <textarea className="pg-field" value={newBody} onChange={(e) => setNewBody(e.target.value)} placeholder={sub.tip} style={{ minHeight: 140 }} />
                     </label>
                   </div>
-                  {newError && <div className="form-error" style={{ marginTop: 10 }}>{newError}</div>}
-                  <button className="btn-primary pg-start-btn" onClick={handleCreateCase}>Open case</button>
+                  {newError && <div className="form-error u-mt-10">{newError}</div>}
+                  <button className="btn-primary pg-start-btn" onClick={handleCreateCase}>{tr('Open case')}</button>
                 </>
               )}
             </>
           ) : !selected ? (
-            <div className="dz-empty"><LifeBuoy size={20} /><br />Select a case, or open a new one.</div>
+            <div className="dz-empty"><LifeBuoy size={20} /><br />{tr('Select a case, or open a new one.')}</div>
           ) : (
             <>
               <div className="dz-card-head sp-thread-head">
                 <div>
                   <h3>{selected.subject}</h3>
-                  <div className="dz-muted">Case #{selected.id} · {CASE_CATEGORIES[selected.category]}</div>
+                  <div className="dz-muted">{selected.ref || `Case #${selected.id}`} · {CASE_CATEGORIES[selected.category]}</div>
                 </div>
                 <button className="dz-btn-o" onClick={() => setCaseStatus(selected.id, selected.status === 'resolved' ? 'open' : 'resolved')}>
-                  {selected.status === 'resolved' ? <><RotateCcw size={13} /> Reopen</> : <><CheckCircle2 size={13} /> Mark resolved</>}
+                  {selected.status === 'resolved' ? <><RotateCcw size={13} /> {tr('Reopen')}</> : <><CheckCircle2 size={13} /> {tr('Mark resolved')}</>}
                 </button>
               </div>
 
               {selected.relatedTransactionId && (
-                <span className="dz-chip sp-linked"><Receipt size={11} /> Linked to Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}{selected.relatedTransactionRef && <CopyButton value={selected.relatedTransactionRef} label="Copy transaction ID" size={11} />}</span>
+                <span className="dz-chip sp-linked"><Receipt size={11} /> Linked to Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}{selected.relatedTransactionRef && <CopyButton value={selected.relatedTransactionRef} label={tr('Copy transaction ID')} size={11} />}</span>
               )}
 
               <div className="chat-thread" ref={threadRef}>
@@ -182,16 +184,16 @@ export default function Support() {
                 ))}
               </div>
 
-              {replyError && <div className="form-error" style={{ margin: '0 0 12px' }}>{replyError}</div>}
+              {replyError && <div className="form-error u-m-0-0-12">{replyError}</div>}
 
               <div className="chat-composer">
                 <textarea
                   value={draft}
                   onChange={(e) => { setDraft(e.target.value); setReplyError('') }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply() } }}
-                  placeholder="Type a message..."
+                  placeholder={tr('Type a message...')}
                 />
-                <button className="btn-primary" style={{ padding: '0 18px', flex: 'none' }} onClick={handleReply} aria-label="Send">
+                <button className="btn-primary u-p-0-18_flex-none" onClick={handleReply} aria-label={tr('Send')}>
                   <Send size={15} />
                 </button>
               </div>

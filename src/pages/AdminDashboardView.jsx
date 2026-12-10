@@ -145,7 +145,7 @@ export default function AdminDashboardView() {
                 ))}
               </div>
             </div>
-            <div className="ad-legend"><span><i style={{ background: 'var(--success)' }} />Deposits</span><span><i style={{ background: 'var(--danger)' }} />Withdrawals</span></div>
+            <div className="ad-legend"><span><i className="u-bg-success" />Deposits</span><span><i className="u-bg-danger" />Withdrawals</span></div>
             <ResponsiveContainer width="100%" height={230}>
               <BarChart data={trend} margin={{ top: 6, right: 4, left: -8, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="2 5" stroke="var(--border)" vertical={false} />

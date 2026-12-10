@@ -30,7 +30,7 @@ export function PhoneFields({ code, local, onCode, onLocal }) {
   return (
     <div style={{ display: 'flex', gap: 8 }}>
       <input className="pg-field" style={{ width: 84, flex: 'none' }} value={code} onChange={(e) => onCode(e.target.value.replace(/[^\d+]/g, ''))} placeholder="+234" inputMode="tel" aria-label="Dialling code" maxLength={6} />
-      <input className="pg-field" style={{ flex: 1, minWidth: 0 }} type="tel" value={local} onChange={(e) => onLocal(e.target.value)} placeholder="Phone number" aria-label="Phone number" />
+      <input className="pg-field u-flex-1_minw-0" type="tel" value={local} onChange={(e) => onLocal(e.target.value)} placeholder="Phone number" aria-label="Phone number" />
     </div>
   )
 }

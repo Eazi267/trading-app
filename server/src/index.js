@@ -23,11 +23,16 @@ import pricesRouter from './routes/prices.js'
 import geoRouter from './routes/geo.js'
 import notificationsRouter from './routes/notifications.js'
 import referralsRouter from './routes/referrals.js'
+import bonusesRouter from './routes/bonuses.js'
+import supportActionsRouter from './routes/supportActions.js'
+import idsRouter from './routes/ids.js'
 import kycRouter from './routes/kyc.js'
 import auditRouter from './routes/audit.js'
 import tradesRouter from './routes/trades.js'
 import statementsRouter from './routes/statements.js'
 import { startPriceEngine } from './services/priceEngine.js'
+import { loadScenarios, startScenarioEngine } from './services/scenarioEngine.js'
+import scenariosRouter from './routes/scenarios.js'
 import { startAutoExpirySweep } from './jobs/autoExpiry.js'
 import { refreshTierConfig, startTierSync } from './services/tierSync.js'
 import { refreshControls, startControlsSync } from './utils/appControls.js'
@@ -102,15 +107,19 @@ app.use('/api/transactions', transactionsRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/settings', settingsRouter)
 app.use('/api/admin/controls', adminControlsRouter)
+app.use('/api/admin/ids', idsRouter)
 app.use('/api/admin/email', clientEmailRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/support', supportRouter)
 app.use('/api/fees', feesRouter)
 app.use('/api/sessions', sessionsRouter)
 app.use('/api/prices', pricesRouter)
+app.use('/api/scenarios', scenariosRouter)
 app.use('/api/geo', geoRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/referrals', referralsRouter)
+app.use('/api/bonuses', bonusesRouter)
+app.use('/api/support-actions', supportActionsRouter)
 app.use('/api/kyc', kycRouter)
 app.use('/api/audit', auditRouter)
 app.use('/api/trades', tradesRouter)
@@ -164,5 +173,7 @@ app.listen(port, async () => {
   await refreshControls()
   startControlsSync()
   startPriceEngine()
+  try { await loadScenarios() } catch (err) { console.error('Could not load scenarios:', err.message) }
+  startScenarioEngine()
   startAutoExpirySweep()
 })

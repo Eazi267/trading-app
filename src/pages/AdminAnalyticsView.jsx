@@ -24,7 +24,7 @@ function formatTimeLeft(expiresAtIso) {
   return `${hours}h ${minutes}m`
 }
 
-const CHART_COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', '#a78bfa', '#fbbf24']
+const CHART_COLORS = ['var(--accent-bright)', 'var(--success)', 'var(--danger)', 'var(--chart-4)', 'var(--chart-5)']
 
 function Kpi({ icon: Icon, label, value, formatter }) {
   const animated = useCountUp(value)
@@ -109,7 +109,7 @@ export default function AdminAnalyticsView() {
                     <strong>{owner?.name || `User #${session.userId}`}</strong>
                     <span className="dz-muted">{getTier(session.tierId)?.name || session.tierId} · {formatMoney(session.amount)} · {session.leverage}x · {formatTimeLeft(session.expiresAt)} left</span>
                     <span className="cl-tags">
-                      {!scenario ? <span className="dz-chip">Normal</span> : scenario.reset ? <span className="dz-chip cl-pending">Resetting</span> : <span className="dz-chip cl-pending">{scenario.mode}</span>}
+                      {Object.keys(scenario || {}).length === 0 ? <span className="dz-chip">Market-tracking</span> : Object.entries(scenario).map(([sym, sc]) => <span key={sym} className="dz-chip cl-pending">{sym} {sc.reset ? 'returning to market' : { bullish: 'upward bias', bearish: 'downward bias', neutral: 'no bias' }[sc.mode]}</span>)}
                     </span>
                   </span>
                   <span className="mono cl-bal">{formatMoney(sessionCurrentValue(session))}</span>

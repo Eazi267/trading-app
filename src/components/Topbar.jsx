@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link, NavLink } from 'react-router-dom'
 import { Bell, Moon, Sun, Wifi, WifiOff, User, LogOut, ChevronRight, Home, Menu, Palette } from 'lucide-react'
@@ -30,6 +31,7 @@ export default function Topbar({ pageTitle, onMenuClick }) {
   const { getNotificationsForUser, getUnreadCount, markAsRead, markAllAsRead } = useNotifications()
   const navigate = useNavigate()
   const { primary } = useNavModel()
+  const { t: tr } = useLanguage()
   const [notifOpen, setNotifOpen] = useState(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const notifRef = useRef(null)
@@ -77,14 +79,13 @@ export default function Topbar({ pageTitle, onMenuClick }) {
         </span>
         <nav className="top-pill" aria-label="Main">
           {primary.map(({ to, label, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => 'top-pill-item' + (isActive ? ' active' : '')}>{label}</NavLink>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => 'top-pill-item' + (isActive ? ' active' : '')}>{tr(label)}</NavLink>
           ))}
         </nav>
         <div className="topbar-right">
           <div className="notif-wrap" ref={notifRef}>
             <button
-              className="icon-btn"
-              style={{ position: 'relative' }}
+              className="icon-btn u-pos-relative"
               onClick={() => {
                 setNotifOpen((o) => !o)
                 if (!notifOpen && currentUser) markAllAsRead(currentUser.id)
@@ -97,16 +98,16 @@ export default function Topbar({ pageTitle, onMenuClick }) {
               <div className="dropdown-panel">
                 <div className="dropdown-head">Notifications</div>
                 {recentNotifications.length === 0 ? (
-                  <div className="dropdown-item" style={{ color: 'var(--text-muted)' }}>Nothing yet — real events will show up here.</div>
+                  <div className="dropdown-item u-c-text-muted">Nothing yet — real events will show up here.</div>
                 ) : (
                   recentNotifications.map((n) => {
                     const { icon: Icon, colorVar } = getNotificationMeta(n.type)
                     return (
-                      <div className="dropdown-item" key={n.id} onClick={() => { markAsRead(n.id); setNotifOpen(false); navigate(notificationTarget(n, currentUser?.role === 'admin') || '/notifications') }} style={{ cursor: 'pointer' }}>
+                      <div className="dropdown-item u-cur-pointer" key={n.id} onClick={() => { markAsRead(n.id); setNotifOpen(false); navigate(notificationTarget(n, currentUser?.role === 'admin') || '/notifications') }}>
                         <span className="dropdown-item-icon" style={{ color: colorVar }}><Icon size={14} /></span>
                         <span>
                           <strong style={{ display: 'block', fontSize: 12.5 }}>{n.title}</strong>
-                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{timeAgo(n.date)}</span>
+                          <span className="u-fs-11_5_c-text-muted">{timeAgo(n.date)}</span>
                         </span>
                       </div>
                     )
@@ -148,7 +149,7 @@ export default function Topbar({ pageTitle, onMenuClick }) {
       </div>
 
       <div className="breadcrumb">
-        <Home size={12} /> Pages <ChevronRight size={12} /> <span>{pageTitle}</span>
+        <Home size={12} /> {tr('Pages')} <ChevronRight size={12} /> <span>{tr(pageTitle)}</span>
       </div>
     </>
   )

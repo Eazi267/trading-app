@@ -81,7 +81,7 @@ export default function AdminGenerateClients() {
         <div className="icon-badge"><FlaskConical size={17} /></div>
         <div>
           <strong>Demo data only</strong>
-          <p className="dz-muted" style={{ margin: '2px 0 0' }}>Generated clients are marked as demo accounts, are never included in broadcasts, and can be removed in one click. Real clients are never touched.</p>
+          <p className="dz-muted u-m-2-0-0">Generated clients are marked as demo accounts, are never included in broadcasts, and can be removed in one click. Real clients are never touched.</p>
         </div>
       </div>
 
@@ -89,7 +89,7 @@ export default function AdminGenerateClients() {
         <div className="dz-main">
           <div className="dz-card">
             <div className="dz-card-head"><h3><Sparkles size={15} className="st-ico" />Generate clients</h3></div>
-            {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
+            {error && <div className="form-error u-mb-12">{error}</div>}
             <div className="st-form gc-form">
               <label className="st-f">
                 <span className="pg-label">Number of clients</span>
@@ -120,7 +120,7 @@ export default function AdminGenerateClients() {
         <aside className="dz-side">
           <div className="dz-card">
             <div className="dz-card-head"><h3><Users size={15} className="st-ico" />Generated clients ({existingDemoCount})</h3></div>
-            {clearedCount !== null && <p className="dz-muted" style={{ marginTop: 0 }}>Removed {clearedCount} generated clients and their data.</p>}
+            {clearedCount !== null && <p className="dz-muted u-mt-0">Removed {clearedCount} generated clients and their data.</p>}
             {existingDemoCount === 0 ? (
               <div className="dz-empty">No generated clients right now.</div>
             ) : (

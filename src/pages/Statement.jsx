@@ -98,7 +98,7 @@ export default function Statement() {
 
         <div className="panel" style={{ padding: 16, marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           {isAdmin && (
-            <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            <label className="u-fs-12_c-text-muted">
               Client
               <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ ...inputStyle, display: 'block', marginTop: 4, minWidth: 200 }}>
                 <option value="">Choose a client…</option>
@@ -106,11 +106,11 @@ export default function Statement() {
               </select>
             </label>
           )}
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <label className="u-fs-12_c-text-muted">
             From
             <input type="date" value={range[0]} max={range[1]} onChange={(e) => e.target.value && setRange([e.target.value, range[1]])} style={{ ...inputStyle, display: 'block', marginTop: 4 }} />
           </label>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <label className="u-fs-12_c-text-muted">
             To
             <input type="date" value={range[1]} min={range[0]} onChange={(e) => e.target.value && setRange([range[0], e.target.value])} style={{ ...inputStyle, display: 'block', marginTop: 4 }} />
           </label>
@@ -121,17 +121,17 @@ export default function Statement() {
           </div>
         </div>
 
-        {error && <div role="alert" style={{ padding: 12, marginBottom: 16, borderRadius: 8, background: '#7f1d1d', color: '#fff', fontSize: 13 }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: 12, marginBottom: 16, borderRadius: 8, background: 'var(--danger-solid)', color: '#fff', fontSize: 13 }}>{error}</div>}
         {isAdmin && !clientId && <div className="empty-state"><p>Choose a client to see their statement.</p></div>}
         {loading && <div className="empty-state"><p>Loading…</p></div>}
       </div>
 
       {statement && !loading && (
         <div className="statement-sheet">
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{brand.name} · Account statement</div>
+          <div className="u-mb-16">
+            <div className="u-fs-12_c-text-muted">{brand.name} · Account statement</div>
             <h2 style={{ margin: '2px 0' }}>{statement.client.name}</h2>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            <div className="u-fs-12_5_c-text-muted">
               {statement.client.email} · ID {statement.client.uid} · {statement.period.from} to {statement.period.to}
             </div>
           </div>
@@ -142,7 +142,8 @@ export default function Statement() {
             <div className="stat-card"><div className="stat-label">Withdrawals</div><div className="stat-value">{money(statement.totals.withdrawals)}</div></div>
             <div className="stat-card"><div className="stat-label">Session results</div><div className={'stat-value ' + (statement.totals.sessionResults >= 0 ? 'pnl-up' : 'pnl-down')}>{signedMoney(statement.totals.sessionResults)}</div></div>
             <div className="stat-card"><div className="stat-label">Bonuses</div><div className="stat-value">{money(statement.totals.bonuses)}</div></div>
-            <div className="stat-card" style={{ borderColor: 'var(--accent)' }}><div className="stat-label">Closing balance</div><div className="stat-value">{money(statement.closingBalance)}</div></div>
+            {Number(String(statement.totals.adjustments).replace(/[^0-9.-]/g, '')) !== 0 && <div className="stat-card"><div className="stat-label">Account adjustments</div><div className="stat-value">{signedMoney(statement.totals.adjustments)}</div></div>}
+            <div className="stat-card u-border-color-accent"><div className="stat-label">Closing balance</div><div className="stat-value">{money(statement.closingBalance)}</div></div>
           </div>
 
           <div className="panel" style={{ marginTop: 16, overflowX: 'auto' }}>
@@ -152,19 +153,19 @@ export default function Statement() {
               <table className="statement-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '10px 14px' }}>Date (UTC)</th>
-                    <th style={{ padding: '10px 14px' }}>Description</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Amount</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Balance</th>
+                    <th className="u-p-10-14">Date (UTC)</th>
+                    <th className="u-p-10-14">Description</th>
+                    <th className="u-p-10-14_ta-right">Amount</th>
+                    <th className="u-p-10-14_ta-right">Balance</th>
                   </tr>
                 </thead>
                 <tbody>
                   {statement.lines.map((l) => (
                     <tr key={l.id} style={{ borderTop: '1px solid var(--border)' }}>
                       <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{niceDate(l.date)}</td>
-                      <td style={{ padding: '10px 14px' }}>{l.description}</td>
-                      <td className={l.change >= 0 ? 'pnl-up' : 'pnl-down'} style={{ padding: '10px 14px', textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{signedMoney(l.change)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>{money(l.balance)}</td>
+                      <td className="u-p-10-14">{l.description}</td>
+                      <td className={`mono-inline ${(l.change >= 0 ? 'pnl-up' : 'pnl-down') ?? ''} u-p-10-14_ta-right`}>{signedMoney(l.change)}</td>
+                      <td className="mono-inline u-p-10-14_ta-right">{money(l.balance)}</td>
                     </tr>
                   ))}
                 </tbody>

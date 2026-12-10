@@ -5,7 +5,7 @@ import { useEmail } from './EmailContext.jsx'
 import { useSettings } from './SettingsContext.jsx'
 import { requestDepositVerification } from '../services/blockchainVerification.js'
 import { useNotifications } from './NotificationContext.jsx'
-import { getTier, clampLeverage, clampDuration, TIERS } from '../config/tiers.js'
+import { getTier } from '../config/tiers.js'
 import { preferencesAllowed } from '../utils/consent.js'
 import { apiRequest, getToken } from '../api/client.js'
 import { visibleInterval } from '../utils/visibleInterval.js'
@@ -40,21 +40,6 @@ function formatUsd(n) {
 // it tilts the real random walk, it does not set a price or a profit
 // directly. `volatilityMultiplier` scales the noise's amplitude —
 // bigger swings, still random, not a bigger drift.
-function randomWalk(price, drift = 0, volatilityMultiplier = 1) {
-  const changePercent = (Math.random() - 0.5) * 0.006 * volatilityMultiplier + drift
-  return price * (1 + changePercent)
-}
-
-// Converts a market-bias setting into a drift percentage per tick.
-// Neutral = no thumb on the scale at all. Strength 1-3 controls how
-// hard the tilt is; even at strength 3 it's still just weighting the
-// same random walk, not overriding it.
-function biasToDrift(bias) {
-  if (!bias || bias.mode === 'neutral') return 0
-  const magnitude = 0.0008 * (bias.strength || 1)
-  return bias.mode === 'bullish' ? magnitude : -magnitude
-}
-
 // The real cash-out value of ONE open leveraged position, given a
 // price snapshot. marginAmount is what the position actually risks;
 // leverage multiplies both the gain AND the loss against that margin.
@@ -114,7 +99,7 @@ export function getFeeOwedAmount(fee) {
   // moment that discount's expiresAt passed, because the discount
   // math below would then price it against the full (undiscounted)
   // amount instead of what was actually agreed and paid.
-  if (fee.feeStatus === 'paid') return 0
+  if (fee.feeStatus === 'paid' || fee.feeStatus === 'waived') return 0  // waived (Stage 42): cancelled by an approved support action
   const base = fee.discountAmount > 0 && fee.discountExpiresAt && new Date(fee.discountExpiresAt) > new Date()
     ? Math.max(0, fee.amount - fee.discountAmount)
     : fee.amount
@@ -153,14 +138,9 @@ export function AppProvider({ children }) {
   // global `prices` random walk below is now always plain/neutral —
   // nothing admin sets ever touches it. Only a session with an entry
   // here sees a different, independently-evolving synthetic price.
-  const [sessionScenarios, setSessionScenarios] = useState(() => {
-    const saved = localStorage.getItem('pulse_session_scenarios')
-    return saved ? JSON.parse(saved) : {}
-  })
-
-  useEffect(() => {
-    localStorage.setItem('pulse_session_scenarios', JSON.stringify(sessionScenarios))
-  }, [sessionScenarios])
+  const [sessionScenarios, setSessionScenarios] = useState({})
+  const [scenarioScope, setScenarioScope] = useState('all') // 'all' (test phase) | 'demo' | 'off' — set by the server
+  try { localStorage.removeItem('pulse_session_scenarios') } catch { /* old browser-only scenarios are gone for good */ }
 
   // Trade history comes from the server (GET /api/trades), rebuilt from the
   // real positions table. It is no longer kept in localStorage.
@@ -207,6 +187,17 @@ export function AppProvider({ children }) {
   }, [currentUser])
 
   useEffect(() => { refreshTransactions() }, [refreshTransactions])
+
+  // Bonuses that can be traded with but not withdrawn yet (Stage 41). Calculated by the server from the records
+  // (sessions completed / days passed); refetched whenever transactions or sessions change, so a lock that
+  // has just been met disappears by itself. Clients only.
+  const [bonusLocks, setBonusLocks] = useState({ items: [], lockedTotal: 0 })
+  const refreshBonusLocks = useCallback(async () => {
+    if (!getToken() || currentUser?.role !== 'user') return
+    const result = await apiRequest('/api/bonuses/mine')
+    if (result.items) setBonusLocks({ items: result.items, lockedTotal: result.lockedTotal })
+  }, [currentUser])
+  useEffect(() => { refreshBonusLocks() }, [refreshBonusLocks, transactions, sessions])
 
   const refreshReferralCampaigns = useCallback(async () => {
     if (!getToken() || currentUser?.role !== 'admin') return
@@ -275,11 +266,9 @@ export function AppProvider({ children }) {
   // fresh values from on every tick without needing to be re-created.
   const sessionsRef = useRef(sessions)
   const usersRef = useRef(users)
-  const sessionScenariosRef = useRef(sessionScenarios)
   const notifyRef = useRef(notify)
   useEffect(() => { sessionsRef.current = sessions }, [sessions])
   useEffect(() => { usersRef.current = users }, [users])
-  useEffect(() => { sessionScenariosRef.current = sessionScenarios }, [sessionScenarios])
   useEffect(() => { notifyRef.current = notify }, [notify])
 
   useEffect(() => {
@@ -296,48 +285,6 @@ export function AppProvider({ children }) {
           const point = { time: new Date().toLocaleTimeString(), ts: Date.now(), value: next['BTC/USD'], ...next }
           return [...prevHistory, point].slice(-1200)
         })
-
-        // Tick every session's scenarios independently, AND within a
-        // session, tick every symbol's scenario independently of its
-        // sibling symbols. sessionScenarios[sessionId] is now a map
-        // keyed by symbol, not a single blob — so a session can have
-        // BTC/USD biased bullish while EUR/USD in that same session
-        // (or with no scenario at all) keeps reading the real feed,
-        // and two different symbols can run two different scenarios
-        // at once. A symbol not present in a session's map simply
-        // isn't touched — it reads the plain `next` prices above.
-        const updatedScenarios = {}
-        Object.entries(sessionScenariosRef.current).forEach(([sessionId, symbolScenarios]) => {
-          const updatedSymbols = {}
-          Object.entries(symbolScenarios).forEach(([symbol, scenario]) => {
-            if (scenario.reset) {
-              const elapsed = Date.now() - new Date(scenario.reset.startedAt).getTime()
-              const progress = Math.min(1, Math.max(0, elapsed / scenario.reset.durationMs))
-              if (progress >= 1) {
-                // Fully settled back to normal — drop this symbol's
-                // scenario entirely so it goes back to reading the
-                // real global feed directly, nothing layered on top.
-                return
-              }
-              const from = scenario.reset.fromPrice
-              const to = next[symbol]
-              updatedSymbols[symbol] = { ...scenario, price: from + (to - from) * progress }
-            } else {
-              const drift = biasToDrift(scenario)
-              const volatility = scenario.volatility || 1
-              const steps = Math.max(1, Math.min(10, Math.round(scenario.speed || 1)))
-              let stepped = scenario.price
-              for (let i = 0; i < steps; i++) {
-                stepped = randomWalk(stepped, drift, volatility)
-              }
-              updatedSymbols[symbol] = { ...scenario, price: stepped }
-            }
-          })
-          if (Object.keys(updatedSymbols).length > 0) {
-            updatedScenarios[sessionId] = updatedSymbols
-          }
-        })
-        setSessionScenarios(updatedScenarios)
 
         // (Session auto-expiry now happens on the server — see refreshSessions.)
 
@@ -385,111 +332,61 @@ export function AppProvider({ children }) {
     return { high: Math.max(...values), low: Math.min(...values) }
   }
 
-  // The real market price everywhere, merged with ONE session's own
-  // synthetic prices if it currently has a scenario applied. Every
-  // position calculation for that session — open, close, live value,
-  // settlement — reads through this single function, so there's
-  // exactly one place that decides "which price does this session see."
+  // Scenarios live on the SERVER now: it ticks them, and uses the same price for live value, opening and
+  // closing positions and the final settlement. Here we only read them (admins) and send changes.
+  const lastScenarioSessionsRefresh = useRef(0)
+  const refreshScenarios = useCallback(async () => {
+    if (currentUser?.role !== 'admin') { setSessionScenarios({}); return }
+    const result = await apiRequest('/api/scenarios')
+    if (!result.scenarios) return
+    setSessionScenarios(result.scenarios)
+    if (result.scope) setScenarioScope(result.scope)
+    // Live values come from the server; while a scenario is moving prices, refresh them every ~6s, not just every 15s.
+    if (Object.keys(result.scenarios).length > 0 && Date.now() - lastScenarioSessionsRefresh.current > 6000) {
+      lastScenarioSessionsRefresh.current = Date.now()
+      refreshSessions()
+    }
+  }, [currentUser?.role, currentUser?.id, refreshSessions])
+
+  useEffect(() => {
+    refreshScenarios()
+    return visibleInterval(refreshScenarios, 2000)
+  }, [refreshScenarios])
+
+  // ADMIN-ONLY, demo clients only (the server refuses real clients). Applies or updates a bias to ONE symbol
+  // inside ONE session; a symbol's price continues from where it is, never jumping.
+  async function applySessionScenario(sessionId, symbol, mode, strength = 1, volatility = 1, speed = 1) {
+    const result = await apiRequest(`/api/scenarios/${sessionId}`, { method: 'POST', body: { symbol, mode, strength, volatility, speed } })
+    if (result.error) return { error: result.error }
+    await Promise.all([refreshScenarios(), refreshSessions()])
+    return { ok: true }
+  }
+
+  // Starts one symbol gliding back to the real price: mild (5 min) / normal (90 s) / hard (15 s).
+  async function resetSessionScenario(sessionId, symbol, level) {
+    const result = await apiRequest(`/api/scenarios/${sessionId}/reset`, { method: 'POST', body: { symbol, level } })
+    if (result.error) return { error: result.error }
+    await refreshScenarios()
+    return { ok: true }
+  }
+
+  async function resetAllSessionScenarios(sessionId, level) {
+    const result = await apiRequest(`/api/scenarios/${sessionId}/reset`, { method: 'POST', body: { level } })
+    if (result.error) return { error: result.error }
+    await refreshScenarios()
+    return { ok: true }
+  }
+
+  // The server drops a session's scenarios itself when the session closes; this just refreshes our copy.
+  function clearSessionScenario() { refreshScenarios() }
+
+  // The price map a session sees: real market with this session's scenario prices swapped in (same as server).
   function getEffectivePricesForSession(sessionId) {
     const symbolScenarios = sessionScenarios[sessionId]
     if (!symbolScenarios || Object.keys(symbolScenarios).length === 0) return prices
     const effective = { ...prices }
-    Object.entries(symbolScenarios).forEach(([symbol, scenario]) => {
-      effective[symbol] = scenario.price
-    })
+    Object.entries(symbolScenarios).forEach(([symbol, scenario]) => { effective[symbol] = scenario.price })
     return effective
-  }
-
-  const RESET_DURATIONS = { mild: 5 * 60 * 1000, normal: 90 * 1000, hard: 15 * 1000 }
-  const SCENARIO_MODES = ['neutral', 'bullish', 'bearish']
-
-  // ADMIN-ONLY, demo tool. Applies (or updates) a bias to exactly ONE
-  // symbol within ONE session — every other symbol, in this session
-  // or any other, keeps reading the real, unbiased global price feed
-  // unless it has its own separate scenario applied. This is what
-  // makes "BTC/USD bullish while EUR/USD bearish, same session, same
-  // time" possible: each symbol's synthetic price is tracked and
-  // ticked independently (see sessionScenarios[sessionId][symbol]).
-  //   mode/strength: which way this symbol's synthetic price leans, how hard
-  //   volatility: how big each swing is
-  //   speed: how many steps compound per tick (visibly faster motion)
-  function applySessionScenario(sessionId, symbol, mode, strength = 1, volatility = 1, speed = 1) {
-    const session = sessions.find((s) => s.id === sessionId)
-    if (!session || session.status !== 'active') return { error: 'Session is not active.' }
-    if (!SCENARIO_MODES.includes(mode)) return { error: 'Invalid scenario mode.' }
-    if (!prices[symbol]) return { error: 'Unknown symbol.' }
-
-    const existing = sessionScenarios[sessionId]?.[symbol]
-    // Continuation, not a jump: if this symbol already has a
-    // synthetic price running, keep it as the starting point for the
-    // new settings. Otherwise seed from wherever the real market is.
-    const seedPrice = existing?.price ?? prices[symbol]
-
-    setSessionScenarios((prev) => ({
-      ...prev,
-      [sessionId]: {
-        ...(prev[sessionId] || {}),
-        [symbol]: {
-          mode,
-          strength: Math.min(3, Math.max(1, Math.round(strength))),
-          volatility: Math.min(3, Math.max(1, Math.round(volatility))),
-          speed: Math.min(10, Math.max(1, Math.round(speed))),
-          appliedAt: new Date().toISOString(),
-          price: seedPrice,
-          reset: null
-        }
-      }
-    }))
-    return { ok: true }
-  }
-
-  // ADMIN-ONLY, demo tool. Starts one symbol's synthetic price
-  // interpolating back to the real market price over a chosen
-  // duration — mild (5 min, gentle) / normal (90s) / hard (15s, a
-  // near-immediate snap back). Once progress reaches 1 that symbol's
-  // scenario is dropped entirely (handled in the tick above) and it
-  // goes back to reading the real feed directly. Other symbols in the
-  // same session, if they have their own scenarios, are untouched.
-  function resetSessionScenario(sessionId, symbol, level) {
-    if (!RESET_DURATIONS[level]) return { error: 'Invalid reset level.' }
-    const scenario = sessionScenarios[sessionId]?.[symbol]
-    if (!scenario) return { error: 'This symbol has no scenario applied to reset.' }
-
-    setSessionScenarios((prev) => ({
-      ...prev,
-      [sessionId]: {
-        ...prev[sessionId],
-        [symbol]: {
-          ...scenario,
-          reset: {
-            level,
-            startedAt: new Date().toISOString(),
-            durationMs: RESET_DURATIONS[level],
-            fromPrice: scenario.price
-          }
-        }
-      }
-    }))
-    return { ok: true }
-  }
-
-  // Convenience for "reset everything on this session" — same effect
-  // as calling resetSessionScenario once per symbol currently active.
-  function resetAllSessionScenarios(sessionId, level) {
-    const symbolScenarios = sessionScenarios[sessionId]
-    if (!symbolScenarios || Object.keys(symbolScenarios).length === 0) return { error: 'No scenarios on this session.' }
-    Object.keys(symbolScenarios).forEach((symbol) => resetSessionScenario(sessionId, symbol, level))
-    return { ok: true }
-  }
-
-  // Immediately clears a session's scenario with no interpolation —
-  // used when a scenario should just stop, not gradually unwind.
-  function clearSessionScenario(sessionId) {
-    setSessionScenarios((prev) => {
-      const next = { ...prev }
-      delete next[sessionId]
-      return next
-    })
   }
 
   // Reads any user's real balance, calculated purely from their
@@ -523,7 +420,8 @@ export function AppProvider({ children }) {
         if (t.type === 'capped_profit_release') return sum + t.amount
         if (t.type === 'referral_bonus') return sum + t.amount
         if (t.type === 'signup_bonus') return sum + t.amount
-        if (t.type === 'reversal') return sum + (t.details?.direction === 'debit' ? -t.amount : t.amount)
+        if (t.type === 'event_bonus') return sum + t.amount
+        if (t.type === 'reversal' || t.type === 'adjustment') return sum + (t.details?.direction === 'debit' ? -t.amount : t.amount)
         return sum
       }, 0)
   }
@@ -556,7 +454,12 @@ export function AppProvider({ children }) {
     const awaiting = transactions
       .filter((t) => t.userId === userId && (t.type === 'session_settlement' || t.type === 'capped_profit_release') && t.status === 'pending' && t.amount > 0)
       .reduce((sum, t) => sum + t.amount, 0)
-    return { total, totalWithAwaiting: total + awaiting, awaiting, available: total - pending, pending, pendingSessionSettlements, pendingCappedProfit, sessionBalance, outstandingFees }
+    // A locked bonus is part of `available` (it can be traded with) but can't be withdrawn yet. Only known for the
+    // signed-in client; the admin client page asks the server for another client's lock instead.
+    const available = total - pending
+    const lockedBonus = currentUser?.id === userId ? bonusLocks.lockedTotal : 0
+    const withdrawable = Math.max(0, available - lockedBonus)
+    return { total, totalWithAwaiting: total + awaiting, awaiting, available, pending, pendingSessionSettlements, pendingCappedProfit, sessionBalance, outstandingFees, lockedBonus, withdrawable }
   }
 
   // Starts a session for a client (or for yourself). The server does
@@ -1145,6 +1048,7 @@ export function AppProvider({ children }) {
     accountBalance,
     getAccountBalance,
     getBalanceBreakdown,
+    bonusLocks,
     sessions,
     startSession,
     beginAwaitingSession,
@@ -1159,6 +1063,7 @@ export function AppProvider({ children }) {
     generateDemoActivity,
     purgeDataForUsers,
     sessionScenarios,
+    scenarioScope,
     applySessionScenario,
     resetSessionScenario,
     resetAllSessionScenarios,

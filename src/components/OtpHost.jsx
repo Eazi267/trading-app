@@ -46,7 +46,7 @@ export default function OtpHost() {
       {info && (
         <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) finish(code.trim()) }}>
           <div className="ve-icon" style={{ margin: '0 auto 12px' }}><MailCheck size={24} /></div>
-          {info.wrongCode && <div className="form-error" style={{ textAlign: 'left' }}>{info.message}</div>}
+          {info.wrongCode && <div className="form-error u-ta-left">{info.message}</div>}
           {note && <p className="st-ok">{note}</p>}
           <input className="ve-code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-label="6-digit code" />
           <button type="submit" className="btn-primary pg-start-btn" disabled={!code.trim()}>Confirm</button>

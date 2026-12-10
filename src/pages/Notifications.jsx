@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
@@ -24,6 +25,7 @@ function timeOnly(iso) {
 }
 
 export default function Notifications() {
+  const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
   const { getNotificationsForUser, markAsRead, markAllAsRead } = useNotifications()
   const [filter, setFilter] = useState('all')
@@ -51,27 +53,27 @@ export default function Notifications() {
   })
 
   return (
-    <Layout pageTitle="Notifications">
+    <Layout pageTitle={tr('Notifications')}>
       <header className="dz-head">
-        <h1 className="dz-title">Notifications</h1>
-        <div className="dz-muted">Every real event on your account: trades, sessions, deposits and milestones.</div>
+        <h1 className="dz-title">{tr('Notifications')}</h1>
+        <div className="dz-muted">{tr('Every real event on your account: trades, sessions, deposits and milestones.')}</div>
       </header>
 
       <div className="nt-bar">
-        <div className="pg-filters" role="tablist" aria-label="Filter notifications" style={{ margin: 0 }}>
+        <div className="pg-filters u-m-0" role="tablist" aria-label={tr('Filter notifications')}>
           <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
           <button type="button" role="tab" aria-selected={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}</button>
         </div>
         {unreadCount > 0 && (
-          <button type="button" className="dz-btn-o nt-markall" onClick={() => markAllAsRead(currentUser.id)}>Mark all as read</button>
+          <button type="button" className="dz-btn-o nt-markall" onClick={() => markAllAsRead(currentUser.id)}>{tr('Mark all as read')}</button>
         )}
       </div>
 
       <div className="dz-card nt-card">
         {myNotifications.length === 0 ? (
-          <div className="dz-empty">Nothing yet. This fills up as you start sessions, deposit or withdraw.</div>
+          <div className="dz-empty">{tr('Nothing yet. This fills up as you start sessions, deposit or withdraw.')}</div>
         ) : shown.length === 0 ? (
-          <div className="dz-empty">You're all caught up.</div>
+          <div className="dz-empty">{tr("You're all caught up.")}</div>
         ) : (
           groups.map((g) => (
             <section key={g.label}>
@@ -83,10 +85,10 @@ export default function Notifications() {
                     <button type="button" className={'nt-item' + (n.read ? '' : ' unread')} onClick={() => openNotification(n)} aria-expanded={openId === n.id}>
                       <span className="nt-icon" style={{ color: colorVar }}><Icon size={18} /></span>
                       <span className="nt-body">
-                        <span className="nt-top"><strong>{n.title}</strong><span className="nt-time">{g.label === 'Earlier' ? formatDate(n.date) : timeOnly(n.date)}</span></span>
+                        <span className="nt-top"><strong>{n.title}</strong><span className="nt-time">{g.label === tr('Earlier') ? formatDate(n.date) : timeOnly(n.date)}</span></span>
                         <span className="nt-msg">{n.message}</span>
                       </span>
-                      {!n.read && <span className="nt-dot" aria-label="Unread" />}
+                      {!n.read && <span className="nt-dot" aria-label={tr('Unread')} />}
                       {notificationTarget(n, isAdmin) && <ChevronRight size={16} className="nt-go" aria-hidden="true" />}
                     </button>
                     {openId === n.id && (

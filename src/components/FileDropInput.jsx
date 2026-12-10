@@ -19,7 +19,7 @@ export default function FileDropInput({ label, accept = 'image/*', value, onFile
 
   return (
     <div>
-      {label && <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 6 }}>{label}</div>}
+      {label && <div className="u-fs-12_5_c-text-muted_mb-6">{label}</div>}
       {value ? (
         <div className="file-drop-preview">
           <img src={value} alt={label || 'Uploaded document preview'} />
@@ -46,8 +46,7 @@ export default function FileDropInput({ label, accept = 'image/*', value, onFile
         ref={inputRef}
         type="file"
         accept={accept}
-        onChange={(e) => { pick(e.target.files); e.target.value = '' }}
-        style={{ display: 'none' }}
+        onChange={(e) => { pick(e.target.files); e.target.value = '' }} className="u-d-none"
       />
     </div>
   )

@@ -48,7 +48,7 @@ export default function ClientEmailPanel({ userId, email, transactions }) {
   return (
     <CollapsiblePanel title="Email this client" style={{ marginTop: 16 }}>
       <div style={{ padding: '4px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+        <div className="u-fs-12_5_c-text-muted">
           <Mail size={13} style={{ verticalAlign: -2, marginRight: 5 }} />To: <strong>{email}</strong>
           {mode !== 'resend' && <span style={{ color: 'var(--danger)' }}> · {mode === 'console' ? 'test mode: emails are NOT delivered' : 'no email provider set up: nothing will be delivered'}</span>}
         </div>
@@ -72,10 +72,10 @@ export default function ClientEmailPanel({ userId, email, transactions }) {
             <textarea value={message} maxLength={5000} onChange={(e) => setMessage(e.target.value)} placeholder="Write the message. The client's name and the site name are added automatically." rows={5} style={{ ...field, resize: 'vertical' }} />
           </>
         )}
-        {template !== 'custom' && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>The wording follows the transaction's status (received / approved / declined). Internal rejection reasons are never included.</div>}
+        {template !== 'custom' && <div className="u-fs-12_c-text-muted">The wording follows the transaction's status (received / approved / declined). Internal rejection reasons are never included.</div>}
 
         <div>
-          <button className="tx-btn deposit" style={{ padding: '8px 14px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={send} disabled={busy || !ready}>
+          <button className="tx-btn deposit u-xu90e4u" onClick={send} disabled={busy || !ready}>
             <Send size={14} /> Send email
           </button>
         </div>
@@ -86,10 +86,10 @@ export default function ClientEmailPanel({ userId, email, transactions }) {
           <>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>Emails sent to this client</div>
             {history.map((e) => (
-              <div key={e.id} className="entity-card" style={{ alignItems: 'flex-start' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              <div key={e.id} className="entity-card u-ai-flex-start">
+                <div className="u-flex-1_minw-0">
                   <div style={{ fontSize: 13, fontWeight: 600, wordBreak: 'break-word' }}>{e.subject}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <div className="u-fs-12_c-text-muted">
                     {KIND_TEXT(e.kind)}{e.sentByName ? ` · by ${e.sentByName}` : ''} · {new Date(e.createdAt).toLocaleString()} · {STATUS_TEXT[e.status] || e.status}
                   </div>
                 </div>

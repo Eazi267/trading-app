@@ -2,3 +2,7 @@ node_modules
 .env
 *.log
 old-data.json
+
+restore-accounts.json
+
+backups/

@@ -31,6 +31,6 @@ export default function KycImage({ userId, slot, alt, style, demo = false }) {
     }
     return <div style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</div>
   }
-  if (!src) return <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading…</div>
+  if (!src) return <div className="u-fs-12_c-text-muted">Loading…</div>
   return <img src={src} alt={alt} style={style} />
 }

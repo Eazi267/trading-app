@@ -29,10 +29,10 @@ export default function Help() {
   return (
     <div className="home">
       <PublicNav />
-      <div style={{ maxWidth: 760, margin: '0 auto', padding: '48px 24px', minHeight: '50vh' }}>
+      <div className="u-x50zhpd">
         <h1 className="page-title">Help</h1>
         {settings.helpQA.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)' }}>No help articles added yet.</p>
+          <p className="u-c-text-muted">No help articles added yet.</p>
         ) : (
           <div>
             {settings.helpQA.map((qa) => <QAItem key={qa.id} qa={qa} />)}

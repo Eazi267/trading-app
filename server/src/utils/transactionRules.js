@@ -1,6 +1,6 @@
 import { pool } from '../db.js'
 import { outstandingFees } from './fees.js'
-import { getAvailableBalance } from './balance.js'
+import { getWithdrawableBalance } from './balance.js'
 
 // Server-side copy of the rules the Deposit/Withdraw page enforces in the
 // browser (AppContext.addTransaction + Transactions.jsx). The browser
@@ -70,10 +70,11 @@ export async function checkTransactionRequest(user, { type, amount, method, chai
     return { error: 'Choose a withdrawal method.' }
   }
 
-  const { available } = await getAvailableBalance(user.id)
-  const free = available - pendingWithdrawals
+  const { withdrawable, locked } = await getWithdrawableBalance(user.id)
+  const free = withdrawable - pendingWithdrawals
   if (amount > free + 1e-9) {
-    return { error: `You can withdraw up to $${Math.max(0, free).toFixed(2)} right now (money in running sessions and pending withdrawals is excluded).` }
+    const lockNote = locked > 0 ? `, and $${locked.toFixed(2)} of bonus that is still locked` : ''
+    return { error: `You can withdraw up to $${Math.max(0, free).toFixed(2)} right now (money in running sessions and pending withdrawals is excluded${lockNote}).` }
   }
   return { method, chain: storedChain }
 }

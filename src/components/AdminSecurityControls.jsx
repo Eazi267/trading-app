@@ -41,17 +41,17 @@ export default function AdminSecurityControls() {
   const muted = { fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }
 
   return (
-    <div className="glass-card fade-in-up-1" style={{ marginBottom: 20 }}>
+    <div className="glass-card fade-in-up-1 u-mb-20">
       <div className="panel-head">
         <h3><ShieldCheck size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Security and email switches</h3>
       </div>
       <div style={{ padding: '0 20px 8px' }}>
-        {error && <div className="form-error" style={{ marginBottom: 10 }}>{error}</div>}
+        {error && <div className="form-error u-mb-10">{error}</div>}
         {!c ? <p style={muted}>Loading…</p> : (
           <>
             <div style={{ ...row, borderTop: 'none' }}>
               <div>
-                <strong style={{ fontSize: 14 }}>Require two-factor login for all admins</strong>
+                <strong className="u-fs-14">Require two-factor login for all admins</strong>
                 <div style={muted}>
                   Any admin without two-factor can only open Settings until they set it up.
                   {c.adminsWithoutTwoFactor > 0 && ` ${c.adminsWithoutTwoFactor} admin account(s) don't have it yet.`}
@@ -64,9 +64,9 @@ export default function AdminSecurityControls() {
             </div>
             <div style={row}>
               <div>
-                <strong style={{ fontSize: 14 }}><Mail size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Automatically email clients about deposits and withdrawals</strong>
+                <strong className="u-fs-14"><Mail size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Automatically email clients about deposits and withdrawals</strong>
                 <div style={muted}>Sends an email when a client makes a request and when it is approved or declined. Every email is recorded on the client's page.</div>
-                <div style={{ marginTop: 8 }}>
+                <div className="u-mt-8">
                   <button type="button" className="dz-btn-o" style={{ padding: '6px 12px', fontSize: 12.5, borderRadius: 10, cursor: 'pointer' }} onClick={sendTest} disabled={busy || !canAutoEmail}>Send me a test email</button>
                   {testMsg && <span style={{ ...muted, marginLeft: 10 }}>{testMsg}</span>}
                 </div>
@@ -80,8 +80,8 @@ export default function AdminSecurityControls() {
               <ToggleSwitch checked={c.autoTransactionEmails} disabled={busy || !canAutoEmail} onChange={(v) => flip('auto-emails', { enabled: v })} />
             </div>
             <div style={row}>
-              <div style={{ flex: 1 }}>
-                <strong style={{ fontSize: 14 }}><KeyRound size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Ask clients for an emailed code (OTP) before…</strong>
+              <div className="u-flex-1">
+                <strong className="u-fs-14"><KeyRound size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Ask clients for an emailed code (OTP) before…</strong>
                 <div style={muted}>When on, the client gets a 6-digit code by email and must enter it to complete that action. Codes work once and expire after 15 minutes. Clients must have a verified email.</div>
                 {c.emailMode !== 'resend' && (
                   <div style={{ ...muted, color: 'var(--danger)' }}>
@@ -89,10 +89,10 @@ export default function AdminSecurityControls() {
                   </div>
                 )}
                 {!canAutoEmail && <div style={muted}>Needs the “manage settings” permission.</div>}
-                <div style={{ marginTop: 10 }}>
+                <div className="u-mt-10">
                   {Object.entries(c.otpLabels || {}).map(([op, label]) => (
                     <div key={op} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderTop: '1px dashed var(--border)' }}>
-                      <span style={{ fontSize: 13.5 }}>{label}</span>
+                      <span className="u-fs-13_5">{label}</span>
                       <ToggleSwitch checked={!!c.otp?.[op]} disabled={busy || !canAutoEmail || (c.emailMode === 'none' && !c.otp?.[op])} onChange={(v) => flip('otp', { operation: op, enabled: v })} />
                     </div>
                   ))}

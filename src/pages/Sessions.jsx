@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import SessionDetailModal from '../components/SessionDetailModal.jsx'
@@ -46,6 +47,7 @@ function tierIconFor(index) {
 }
 
 export default function Sessions() {
+  const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
   const { transactions, orders, getBalanceBreakdown, getSessionsForUser, startSession, cancelAwaitingSession, closeSession, sessionCurrentValue, getEffectivePricesForSession } = useApp()
   const { settings } = useSettings()
@@ -97,22 +99,22 @@ export default function Sessions() {
   }
 
   const { dataReady: _dataReady } = useApp()
-  if (!_dataReady) return <Layout pageTitle="Investments"><PageSkeleton /></Layout>
+  if (!_dataReady) return <Layout pageTitle={tr('Investments')}><PageSkeleton /></Layout>
 
   return (
-    <Layout pageTitle="Investments">
+    <Layout pageTitle={tr('Investments')}>
       <header className="dz-head">
-        <h1 className="dz-title">Investments</h1>
-        <div className="dz-muted" style={{ maxWidth: 720 }}>
+        <h1 className="dz-title">{tr('Investments')}</h1>
+        <div className="dz-muted u-maxw-720">
           Pick a tier and commit part of your available balance to a session. Results are calculated from real price
           movement — the tier only sets a ceiling on what a gain pays out; a loss is never capped.
         </div>
       </header>
 
-      <PhoneTabs label="Investment sections" value={ptab} onChange={setPtab} options={[{ id: 'invest', label: 'Invest' }, { id: 'active', label: 'Active', count: awaitingSessions.length + activeSessions.length }, { id: 'past', label: 'Past' }]} />
+      <PhoneTabs label={tr('Investment sections')} value={ptab} onChange={setPtab} options={[{ id: 'invest', label: 'Invest' }, { id: 'active', label: tr('Active'), count: awaitingSessions.length + activeSessions.length }, { id: 'past', label: tr('Past') }]} />
       <div className={'dz-grid pg-start pk-sec' + (ptab === 'invest' ? ' on' : '')}>
         <div className="dz-card">
-          <div className="dz-card-head"><h3>{isManaged ? 'Commit to an investment' : 'Start a new investment'}</h3></div>
+          <div className="dz-card-head"><h3>{isManaged ? 'Commit to an investment' : tr('Start a new investment')}</h3></div>
 
           <div className="pg-tiers">
             {visibleTiers.map((tier, i) => {
@@ -136,7 +138,7 @@ export default function Sessions() {
                   </div>
                   <p>{tier.description}</p>
                   <div className="pg-tier-payout">{tier.maxPayoutMultiplier * 100}%</div>
-                  <div className="dz-muted">Max payout of session amount</div>
+                  <div className="dz-muted">{tr('Max payout of session amount')}</div>
                   <div className="pg-tier-range">{formatMoney(tier.minDeposit)} – {formatMoney(tier.maxDeposit)}</div>
                   <div className="pg-pills">
                     <span>{tier.leverageRange.min}x–{tier.leverageRange.max}x leverage</span>
@@ -158,7 +160,7 @@ export default function Sessions() {
             ) : null
           })()}
 
-          <p className="dz-muted pg-range-note" style={{ margin: '4px 0 16px' }}>
+          <p className="dz-muted pg-range-note">
             Need a session below {formatMoney(TIERS[0].minDeposit)} or above {formatMoney(TIERS[TIERS.length - 1].maxDeposit)}?
             {' '}Contact your account manager — they can set up a tailored session for accounts outside the standard range.
           </p>
@@ -171,7 +173,7 @@ export default function Sessions() {
 
           {error && <div className="form-error">{error}</div>}
 
-          <label className="pg-label" htmlFor="pg-amount">Amount to commit (USD)</label>
+          <label className="pg-label" htmlFor="pg-amount">{tr('Amount to commit (USD)')}</label>
           <div className="pg-amount">
             <input
               id="pg-amount"
@@ -207,9 +209,9 @@ export default function Sessions() {
             )
           })()}
 
-          <button className="btn-primary pg-start-btn" onClick={handleStart}>{isManaged ? 'Commit funds' : 'Start session'}</button>
+          <button className="btn-primary pg-start-btn" onClick={handleStart}>{isManaged ? 'Commit funds' : tr('Start session')}</button>
           {available <= 0 && (
-            <p className="dz-muted" style={{ marginTop: 10 }}>
+            <p className="dz-muted u-mt-10">
               You don't have available balance yet — deposit first from the Deposit / Withdraw page.
             </p>
           )}
@@ -217,7 +219,7 @@ export default function Sessions() {
 
         <aside className="dz-side">
           <div className="dz-card">
-            <div className="dz-label">Available to commit</div>
+            <div className="dz-label">{tr('Available to commit')}</div>
             <div className="dz-num mono">{formatMoney(available)}</div>
             {displayCurrency.code !== 'USD' && (
               <div className="dz-muted">≈ {formatCurrency(available, displayCurrency.code)}</div>
@@ -230,16 +232,16 @@ export default function Sessions() {
             const inRange = valid && value >= tier.minDeposit && value <= tier.maxDeposit
             return (
               <div className="dz-card pg-summary">
-                <div className="dz-card-head"><h3>Your commitment</h3></div>
-                <div className="pg-sum-row"><span>Tier</span><strong>{tier.name}</strong></div>
-                <div className="pg-sum-row"><span>Amount</span><strong className="mono">{valid ? formatMoney(value) : '—'}</strong></div>
-                <div className="pg-sum-row"><span>Length</span><strong>{duration} day{duration === 1 ? '' : 's'}</strong></div>
-                <div className="pg-sum-row"><span>Gain ceiling</span><strong className="mono">{valid ? formatMoney(value * tier.maxPayoutMultiplier) : `${tier.maxPayoutMultiplier * 100}%`}</strong></div>
+                <div className="dz-card-head"><h3>{tr('Your commitment')}</h3></div>
+                <div className="pg-sum-row"><span>{tr('Tier')}</span><strong>{tier.name}</strong></div>
+                <div className="pg-sum-row"><span>{tr('Amount')}</span><strong className="mono">{valid ? formatMoney(value) : '—'}</strong></div>
+                <div className="pg-sum-row"><span>{tr('Length')}</span><strong>{duration} day{duration === 1 ? '' : 's'}</strong></div>
+                <div className="pg-sum-row"><span>{tr('Gain ceiling')}</span><strong className="mono">{valid ? formatMoney(value * tier.maxPayoutMultiplier) : `${tier.maxPayoutMultiplier * 100}%`}</strong></div>
                 {valid && !inRange && (
                   <p className="pg-warn">This tier accepts {formatMoney(tier.minDeposit)} – {formatMoney(tier.maxDeposit)}. Pick another tier or adjust the amount.</p>
                 )}
-                {valid && value > available && <p className="pg-warn">That’s more than your available balance.</p>}
-                <p className="dz-muted" style={{ marginTop: 10 }}>The ceiling only limits gains. Losses are never capped, and the final result is certified before it reaches your balance.</p>
+                {valid && value > available && <p className="pg-warn">{tr('That’s more than your available balance.')}</p>}
+                <p className="dz-muted u-mt-10">{tr('The ceiling only limits gains. Losses are never capped, and the final result is certified before it reaches your balance.')}</p>
               </div>
             )
           })()}
@@ -247,8 +249,8 @@ export default function Sessions() {
       </div>
 
       {awaitingSessions.length > 0 && (
-        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '')} style={{ marginBottom: 16 }}>
-          <div className="dz-card-head"><h3><Clock3 size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Awaiting start</h3></div>
+        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '') + ' u-mb-16'}>
+          <div className="dz-card-head"><h3><Clock3 size={15} style={{ verticalAlign: -2, marginRight: 6 }} />{tr('Awaiting start')}</h3></div>
           <div>
             {awaitingSessions.map((s) => {
               const tier = getTier(s.tierId)
@@ -263,8 +265,7 @@ export default function Sessions() {
                     </div>
                   </div>
                   <button
-                    className="tx-btn withdraw"
-                    style={{ padding: '6px 12px', fontSize: 12, flex: 'none' }}
+                    className="tx-btn withdraw u-p-6-12_fs-12_flex-none"
                     onClick={() => cancelAwaitingSession(s.id)}
                   >
                     Cancel
@@ -277,9 +278,9 @@ export default function Sessions() {
       )}
 
       {activeSessions.length > 0 && (
-        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '')} style={{ marginBottom: 16 }}>
-          <div className="dz-card-head"><h3><Sparkles size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Active investments</h3></div>
-          {closeError && <div className="form-error" style={{ marginBottom: 12 }}>{closeError}</div>}
+        <div className={'dz-card pk-sec' + (ptab === 'active' ? ' on' : '') + ' u-mb-16'}>
+          <div className="dz-card-head"><h3><Sparkles size={15} style={{ verticalAlign: -2, marginRight: 6 }} />{tr('Active investments')}</h3></div>
+          {closeError && <div className="form-error u-mb-12">{closeError}</div>}
           <div>
             <div className="investment-card-grid">
               {activeSessions.map((s) => {
@@ -297,15 +298,14 @@ export default function Sessions() {
                       role="button"
                       tabIndex={0}
                       onClick={() => setExpandedSessionId(isExpanded ? null : s.id)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') setExpandedSessionId(isExpanded ? null : s.id) }}
-                      style={{ cursor: 'pointer' }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') setExpandedSessionId(isExpanded ? null : s.id) }} className="u-cur-pointer"
                     >
                       <div className="investment-card-head">
                         <div className="investment-card-tier">
                           <div className="icon-badge">{isProfit ? <TrendingUp size={18} /> : <TrendingDown size={18} />}</div>
                           <div>
                             <strong>{tier?.name || s.tierId}</strong>
-                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{s.leverage}x leverage</div>
+                            <div className="u-fs-11_5_c-text-muted">{s.leverage}x leverage</div>
                           </div>
                         </div>
                         <ChevronDown size={16} style={{ color: 'var(--text-muted)', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s var(--ease)' }} />
@@ -326,11 +326,11 @@ export default function Sessions() {
 
                     {isExpanded && (
                       <div style={{ borderTop: '1px solid var(--border)', marginTop: 10, paddingTop: 10 }} onClick={(e) => e.stopPropagation()}>
-                        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                        <div className="u-x75p6vm">
                           Open positions {s.positions.length > 0 ? `(${s.positions.length})` : ''}
                         </div>
                         {s.positions.length === 0 ? (
-                          <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '0 0 12px' }}>No open positions right now — your account manager can open one.</p>
+                          <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '0 0 12px' }}>{tr('No open positions right now — your account manager can open one.')}</p>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
                             {s.positions.map((p) => {
@@ -340,10 +340,10 @@ export default function Sessions() {
                               return (
                                 <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '6px 0' }}>
                                   {posProfit ? <TrendingUp size={13} className="pnl-up" /> : <TrendingDown size={13} className="pnl-down" />}
-                                  <span style={{ fontWeight: 600 }}>{p.symbol}</span>
+                                  <span className="u-fw-600">{p.symbol}</span>
                                   <span className={'status-pill ' + (isShort ? 'status-rejected' : 'status-approved')} style={{ fontSize: 10 }}>{isShort ? 'short' : 'long'}</span>
-                                  <span style={{ color: 'var(--text-muted)' }}>{formatMoney(p.marginAmount)} · {p.leverage}x</span>
-                                  <span className={posProfit ? 'pnl-up' : 'pnl-down'} style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono', monospace" }}>
+                                  <span className="u-c-text-muted">{formatMoney(p.marginAmount)} · {p.leverage}x</span>
+                                  <span className={`mono-inline ${(posProfit ? 'pnl-up' : 'pnl-down') ?? ''}`} style={{ marginLeft: 'auto' }}>
                                     {posProfit ? '+' : ''}{formatMoney(pnl)}
                                   </span>
                                 </div>
@@ -352,11 +352,11 @@ export default function Sessions() {
                           </div>
                         )}
 
-                        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+                        <div className="u-x75p6vm">
                           Trade history for this investment
                         </div>
                         {sessionOrders.length === 0 ? (
-                          <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: 0 }}>No trades in this investment yet.</p>
+                          <p className="u-fs-12_5_c-text-muted_m-0">{tr('No trades in this investment yet.')}</p>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             {sessionOrders.map((o) => (
@@ -366,7 +366,7 @@ export default function Sessions() {
                                 {o.direction && <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>({o.direction})</span>}
                                 <span style={{ color: 'var(--text-muted)', marginLeft: 'auto', fontSize: 11 }}>{formatDate(o.date)}</span>
                                 {o.pnl != null && (
-                                  <span className={o.pnl >= 0 ? 'pnl-up' : 'pnl-down'} style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                                  <span className={`mono-inline ${o.pnl >= 0 ? 'pnl-up' : 'pnl-down'}`}>
                                     {o.pnl >= 0 ? '+' : ''}{formatMoney(o.pnl)}
                                   </span>
                                 )}
@@ -379,7 +379,7 @@ export default function Sessions() {
 
                     <div className="investment-card-footer">
                       {isExpired ? (
-                        <button className="tx-btn withdraw" style={{ padding: '6px 12px', fontSize: 12, flex: 'none' }} onClick={(e) => { e.stopPropagation(); handleClose(s.id) }}>
+                        <button className="tx-btn withdraw u-p-6-12_fs-12_flex-none" onClick={(e) => { e.stopPropagation(); handleClose(s.id) }}>
                           End session
                         </button>
                       ) : (
@@ -396,11 +396,11 @@ export default function Sessions() {
         </div>
       )}
 
-      {awaitingSessions.length + activeSessions.length === 0 && <p className={'pk-sec pk-empty' + (ptab === 'active' ? ' on' : '')}>No active investments right now.</p>}
+      {awaitingSessions.length + activeSessions.length === 0 && <p className={'pk-sec pk-empty' + (ptab === 'active' ? ' on' : '')}>{tr('No active investments right now.')}</p>}
       <div className={'dz-card pk-sec' + (ptab === 'past' ? ' on' : '')}>
-        <div className="dz-card-head"><h3><History size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Past investments</h3></div>
+        <div className="dz-card-head"><h3><History size={15} style={{ verticalAlign: -2, marginRight: 6 }} />{tr('Past investments')}</h3></div>
         {closedSessions.length === 0 ? (
-          <div className="dz-empty">No completed investments yet.</div>
+          <div className="dz-empty">{tr('No completed investments yet.')}</div>
         ) : (
           <div>
             {closedSessions.map((s) => {
@@ -426,12 +426,12 @@ export default function Sessions() {
                       {isCancelled
                         ? <span>Cancelled {formatDate(s.closedAt)} — never started, funds released</span>
                         : <span>{formatDate(s.startedAt)} → {formatDate(s.closedAt)}</span>}
-                      {awaitingCertification && <span style={{ color: 'var(--accent-bright)' }}>Awaiting certification</span>}
+                      {awaitingCertification && <span className="u-c-accent-bright">Awaiting certification</span>}
                       {wasCapped && <span>Tier cap reached — extra {formatMoney(s.excessPending || (s.rawPnl - s.payout))} pending review</span>}
                     </div>
                   </div>
                   {!isCancelled && (
-                    <div className={(isProfit ? 'pnl-up' : 'pnl-down')} style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 17, flex: 'none' }}>
+                    <div className={`mono-inline ${((isProfit ? 'pnl-up' : 'pnl-down')) ?? ''}`} style={{ fontSize: 17, flex: 'none' }}>
                       {isProfit ? '+' : ''}{formatMoney(s.payout)}
                     </div>
                   )}

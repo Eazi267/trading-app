@@ -55,8 +55,8 @@ export default function AdminBroadcast() {
         <div className="dz-main">
           <div className="dz-card">
             <div className="dz-card-head"><h3><Megaphone size={15} className="st-ico" />New broadcast</h3></div>
-            {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
-            {sentCount !== null && <div className="st-ok" style={{ marginBottom: 12 }}>Sent to {sentCount} client{sentCount === 1 ? '' : 's'}.</div>}
+            {error && <div className="form-error u-mb-12">{error}</div>}
+            {sentCount !== null && <div className="st-ok u-mb-12">Sent to {sentCount} client{sentCount === 1 ? '' : 's'}.</div>}
             <div className="st-form">
               <label className="st-f st-wide">
                 <span className="pg-label">Title <span className="dz-muted">{title.length}/{TITLE_MAX}</span></span>

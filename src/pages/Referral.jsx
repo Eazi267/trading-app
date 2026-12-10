@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { useState, useEffect } from 'react'
 import CopyButton from '../components/CopyButton.jsx'
 import { Copy, Check, Gift, Users } from 'lucide-react'
@@ -16,6 +17,7 @@ function formatMoney(n) {
 }
 
 export default function Referral() {
+  const { t: tr } = useLanguage()
   const { currentUser, getReferrals } = useAuth()
   const { transactions, getActiveReferralCampaign } = useApp()
   const { settings } = useSettings()
@@ -33,8 +35,8 @@ export default function Referral() {
 
   if (!settings.showReferrals) {
     return (
-      <Layout pageTitle="Referrals">
-        <div className="empty-state"><p>The referral program isn't available right now.</p></div>
+      <Layout pageTitle={tr('Referrals')}>
+        <div className="empty-state"><p>{tr("The referral program isn't available right now.")}</p></div>
       </Layout>
     )
   }
@@ -53,10 +55,10 @@ export default function Referral() {
   }
 
   return (
-    <Layout pageTitle="Referrals">
+    <Layout pageTitle={tr('Referrals')}>
       <header className="dz-head">
-        <h1 className="dz-title">Refer a friend</h1>
-        <div className="dz-muted">Share your code. Anyone who signs up with it shows up here.</div>
+        <h1 className="dz-title">{tr('Refer a friend')}</h1>
+        <div className="dz-muted">{tr('Share your code. Anyone who signs up with it shows up here.')}</div>
       </header>
 
       {liveCampaign && (
@@ -64,7 +66,7 @@ export default function Referral() {
           <div className="icon-badge"><Gift size={17} /></div>
           <div>
             <strong>{liveCampaign.name}</strong>
-            <p className="dz-muted" style={{ margin: '2px 0 0' }}>
+            <p className="dz-muted u-m-2-0-0">
               Earn <strong className="mono">{formatMoney(liveCampaign.bonusAmount)}</strong> the moment someone you refer makes their first deposit. Credited automatically, through {formatDate(liveCampaign.endDate)}.
             </p>
           </div>
@@ -74,22 +76,22 @@ export default function Referral() {
       <div className="dz-grid rf-grid">
         <div className="dz-main">
           <div className="dz-card">
-            <div className="dz-card-head"><h3>Your referral code</h3></div>
-            <div className="rf-code mono">{currentUser.referralCode} <CopyButton value={currentUser.referralCode} label="Copy referral code" size={16} /></div>
-            <span className="pg-label">Shareable link</span>
+            <div className="dz-card-head"><h3>{tr('Your referral code')}</h3></div>
+            <div className="rf-code mono">{currentUser.referralCode} <CopyButton value={currentUser.referralCode} label={tr('Copy referral code')} size={16} /></div>
+            <span className="pg-label">{tr('Shareable link')}</span>
             <div className="rf-link">
               <input className="pg-field" readOnly value={referralLink} onFocus={(e) => e.target.select()} />
-              <button type="button" className="btn-primary rf-copy" onClick={handleCopy} aria-label="Copy link">
-                {copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
+              <button type="button" className="btn-primary rf-copy" onClick={handleCopy} aria-label={tr('Copy link')}>
+                {copied ? <><Check size={15} /> {tr('Copied')}</> : <><Copy size={15} /> {tr('Copy')}</>}
               </button>
             </div>
           </div>
 
-          <PhoneTabs label="Referral sections" value={ptab} onChange={setPtab} options={[{ id: 'people', label: 'Referrals', count: referrals.length }, { id: 'bonuses', label: 'Bonuses', count: earnedBonuses.length }, { id: 'how', label: 'How it works' }]} />
+          <PhoneTabs label={tr('Referral sections')} value={ptab} onChange={setPtab} options={[{ id: 'people', label: tr('Referrals'), count: referrals.length }, { id: 'bonuses', label: tr('Bonuses'), count: earnedBonuses.length }, { id: 'how', label: tr('How it works') }]} />
           <div className={'dz-card pk-sec' + (ptab === 'people' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Users size={15} className="st-ico" />Your referrals ({referrals.length})</h3></div>
             {referrals.length === 0 ? (
-              <div className="dz-empty">No one has signed up with your code yet.</div>
+              <div className="dz-empty">{tr('No one has signed up with your code yet.')}</div>
             ) : (
               <div className="rf-list">
                 {referrals.map((r) => (
@@ -109,18 +111,18 @@ export default function Referral() {
 
         <aside className="dz-side">
           <div className={'dz-card pk-sec' + (ptab === 'how' ? ' on' : '')}>
-            <div className="dz-card-head"><h3>How it works</h3></div>
+            <div className="dz-card-head"><h3>{tr('How it works')}</h3></div>
             <ol className="pg-steps">
-              <li><b>1</b><span>Send your link or code to a friend.</span></li>
-              <li><b>2</b><span>They sign up with it.</span></li>
-              <li><b>3</b><span>When they make a first deposit during a live campaign, your bonus is credited automatically.</span></li>
+              <li><b>1</b><span>{tr('Send your link or code to a friend.')}</span></li>
+              <li><b>2</b><span>{tr('They sign up with it.')}</span></li>
+              <li><b>3</b><span>{tr('When they make a first deposit during a live campaign, your bonus is credited automatically.')}</span></li>
             </ol>
           </div>
 
           <div className={'dz-card pk-sec' + (ptab === 'bonuses' ? ' on' : '')}>
             <div className="dz-card-head"><h3><Gift size={15} className="st-ico" />Bonuses earned ({earnedBonuses.length})</h3></div>
             {earnedBonuses.length === 0 ? (
-              <div className="dz-empty">No referral bonuses yet.</div>
+              <div className="dz-empty">{tr('No referral bonuses yet.')}</div>
             ) : (
               <div className="rf-list">
                 {earnedBonuses.map((b) => (
