@@ -1,0 +1,79 @@
+/* "Sign in as this client" (Stage 54): the banner pinned above every client screen while a super admin is looking
+   at a client's account, plus the small dialog that starts it. --va-h is the banner's height, measured by
+   components/ViewAsBanner.jsx; the page is pushed down by that much so nothing is hidden underneath. */
+
+.va-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 210;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 16px; padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  background: #b45309; color: #fff; /* amber: "careful, you are inside someone's account" */
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.va-bar--assist { background: #9f1239; } /* deeper red: you can CHANGE things here */
+.va-bar--assist .va-back { color: #881337; }
+.va-bar--assist .va-back:hover:not(:disabled) { background: #ffe4e6; }
+.va-eye { flex: none; }
+.va-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.va-name { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.va-sub { font-size: var(--fs-xs); opacity: 0.92; }
+.va-clock { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--fs-sm); padding: 3px 9px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, 0.22); }
+.va-back { flex: none; font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; padding: 7px 12px; border-radius: var(--radius-md); border: 1px solid rgba(255, 255, 255, 0.7); background: #fff; color: #7c2d12; }
+.va-back:hover:not(:disabled) { background: #ffedd5; }
+.va-back:disabled { opacity: 0.7; cursor: default; }
+
+/* Push the page down by the banner's height (44px until it has been measured, so nothing jumps; the measured value is set on <html> by the banner). */
+body.has-view-as { padding-top: var(--va-h, 44px); }
+body.has-view-as .app-shell { min-height: calc(100vh - var(--va-h, 44px)); }
+body.has-view-as .topbar-wrap { top: var(--va-h, 44px); }
+@media (min-width: 901px) {
+  body.has-view-as .app-shell .sidebar { top: var(--va-h, 44px); }
+}
+@media (max-width: 900px) {
+  /* the slide-in menu and the pop-up panels start under the banner too */
+  body.has-view-as .sidebar { top: var(--va-h, 44px); height: calc(100dvh - var(--va-h, 44px)); max-height: calc(100dvh - var(--va-h, 44px)); }
+  body.has-view-as .dropdown-panel, body.has-view-as .dropdown-panel-right { top: calc(env(safe-area-inset-top, 0px) + 64px + var(--va-h, 44px)); }
+  .va-bar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .va-sub { white-space: normal; }
+}
+@media (max-width: 420px) {
+  .va-sub { display: none; } /* the amber bar and the name already say it; keep the phone bar to one slim line */
+}
+
+/* The start dialog */
+.va-form { display: flex; flex-direction: column; gap: 12px; }
+.va-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); color: var(--text-muted, inherit); }
+.va-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.va-actions .btn-primary, .va-actions .dz-btn-o { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border-radius: var(--radius-md); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.va-actions .dz-btn-o { background: transparent; }
+
+/* Stage 55: the client's "Support access key" card in Settings */
+.sa-key-box { margin: 12px 0; padding: 14px; border-radius: var(--radius-md); border: 1px dashed var(--accent); background: var(--accent-bg); }
+.sa-key { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-lg); font-weight: 700; letter-spacing: 0.04em; word-break: break-all; margin: 6px 0; }
+.sa-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.sa-history { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+.sa-row { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: 8px; padding: 6px 0; font-size: var(--fs-sm); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+@media (max-width: 520px) { .sa-row { grid-template-columns: 1fr 1fr; } .sa-row span:last-child { grid-column: 1 / -1; } }
+
+/* Stage 55: the two ways in (view only / assist with key) */
+.va-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.va-mode { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.va-mode span { font-size: var(--fs-xs); color: var(--text-muted, inherit); }
+.va-mode.on { border-color: var(--accent); background: var(--accent-bg); }
+@media (max-width: 520px) { .va-modes { grid-template-columns: 1fr; } }
+
+/* Stage 55: "Recorded by support" chip + banner inside the transaction detail */
+.support-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.6; color: #9f1239; background: rgba(159, 18, 57, .10); border: 1px solid rgba(159, 18, 57, .25); white-space: nowrap; }
+.support-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid rgba(159, 18, 57, .3); background: rgba(159, 18, 57, .07); font-size: 13px; line-height: 1.45; }
+.support-note svg { flex: none; margin-top: 2px; color: #9f1239; }
+.support-note button { margin-top: 6px; }
+
+/* Stage 55: one support visit in the client's Settings card, with what support did and a way to report it */
+.sa-visit { padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.sa-visit .sa-row { border-bottom: 0; }
+.sa-did { list-style: none; margin: 0 0 6px; padding: 0 0 0 8px; font-size: var(--fs-sm); display: grid; gap: 3px; }
+.sa-report { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; color: #e11d48; font: inherit; font-size: var(--fs-sm); cursor: pointer; text-decoration: underline; }
+
+/* Stage 56: standing support access card */
+.sa-state { padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border); margin: 10px 0; font-size: var(--fs-sm); }
+.sa-state.sa-on { border-color: rgba(159, 18, 57, .35); background: rgba(159, 18, 57, .06); }
+.sa-reason { margin: 2px 0 6px; font-size: var(--fs-sm); }

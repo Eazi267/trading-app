@@ -1,8 +1,12 @@
 import { Router } from 'express'
+import { idempotent } from '../middleware/idempotency.js'
 import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 import { feeOwedAmount, outstandingFees, allocateAgainstOutstandingFees } from '../utils/fees.js'
+import { notify, notifyAdmins } from '../utils/notifications.js'
+import { loadRuleSettings } from '../utils/transactionRules.js'
+import { publicTx } from './transactions.js'
 
 const router = Router()
 
@@ -42,6 +46,17 @@ router.post('/', requireAuth, requirePermission('finance'), async (req, res) => 
   }
   const discountExpiresAt = hasDiscount ? new Date(Date.now() + durationHours * 60 * 60 * 1000).toISOString() : null
 
+  // Stage 61: a release fee is tied to ONE finished session of THIS client. Without this check a fee could be tied to
+  // somebody else's session (or to nothing real) and later unlock the wrong money.
+  if (linkedSessionId) {
+    const { rows: sess } = await pool.query('SELECT id, user_id, status FROM trading_sessions WHERE id = $1', [linkedSessionId])
+    if (!sess[0] || String(sess[0].user_id) !== String(targetUserId)) return res.status(400).json({ error: 'That session does not belong to this client.' })
+    if (sess[0].status !== 'closed') return res.status(400).json({ error: 'A release fee can only be tied to a finished session.' })
+    const { rows: dup } = await pool.query(
+      `SELECT 1 FROM transactions WHERE type = 'fee' AND linked_session_id = $1 AND fee_status IN ('outstanding','paid') LIMIT 1`, [linkedSessionId])
+    if (dup.length > 0) return res.status(400).json({ error: 'This session already has a release fee (waiting for payment or already paid).' })
+  }
+
   const { rows } = await pool.query(
     `INSERT INTO transactions
        (user_id, type, amount, note, status, fee_status, amount_paid, discount_amount, discount_expires_at, linked_session_id, charged_by)
@@ -59,6 +74,18 @@ router.post('/', requireAuth, requirePermission('finance'), async (req, res) => 
     targetUserName: targetUser[0]?.name,
     details: { amount: numAmount, note, discountAmount: hasDiscount ? discountAmount : null, discountExpiresAt, linkedSessionId: linkedSessionId || null }
   })
+
+  // Stage 61: the client is told when a fee lands on their account. For a release fee the message says what it unlocks.
+  const amountText = `$${numAmount.toFixed(2)}`
+  await notify(
+    targetUserId,
+    'fee_charged',
+    linkedSessionId ? 'Release fee added' : 'A fee was added to your account',
+    linkedSessionId
+      ? `A release fee of ${amountText} was added for a finished session. Once it is paid, the extra profit that is held above the payout limit can be released.`
+      : `A fee of ${amountText} was added to your account${note ? ': ' + String(note).slice(0, 120) : ''}.`,
+    { feeId: fee.id, amount: numAmount, ...(linkedSessionId ? { sessionId: linkedSessionId } : {}) }
+  )
 
   res.status(201).json({ fee: publicFee(fee) })
 })
@@ -111,7 +138,7 @@ router.get('/outstanding', requireAuth, async (req, res) => {
 // comment on why: a fee charged in between can't eat into money the
 // client already committed, and a discount expiring in the meantime
 // can't retroactively change what was owed when they acted.
-router.post('/pay', requireAuth, async (req, res) => {
+router.post('/pay', requireAuth, idempotent(), async (req, res) => {
   const { amount, method, chain, note } = req.body || {}
   const numAmount = Number(amount)
   if (!Number.isFinite(numAmount) || numAmount <= 0) return res.status(400).json({ error: 'Enter an amount above zero.' })
@@ -119,6 +146,12 @@ router.post('/pay', requireAuth, async (req, res) => {
 
   const fees = await outstandingFees(req.user.id)
   if (fees.length === 0) return res.status(400).json({ error: 'No outstanding fees to pay.' })
+
+  // Stage 60: how the money is being sent has to be one of the deposit methods that are switched on (it used to be taken as typed).
+  if (method) {
+    const rules = await loadRuleSettings()
+    if (rules.depositMethods?.[method] !== true) return res.status(400).json({ error: 'Choose a deposit method.' })
+  }
 
   const { allocations, spilloverAmount } = await allocateAgainstOutstandingFees(req.user.id, numAmount)
 
@@ -129,7 +162,18 @@ router.post('/pay', requireAuth, async (req, res) => {
     [req.user.id, numAmount.toFixed(2), method || null, chain || null, cleanNote, JSON.stringify(allocations), spilloverAmount]
   )
 
-  res.status(201).json({ transaction: { id: rows[0].id, amount: numAmount, allocations, spilloverAmount, status: rows[0].status } })
+  // Stage 60: a fee payment is recorded like a deposit: an audit entry, and the finance team is told it is waiting.
+  await logAudit({
+    action: 'fee_payment_requested',
+    actor: req.user,
+    targetUserId: req.user.id,
+    targetUserName: req.user.name,
+    details: { transactionId: rows[0].id, ref: rows[0].ref || null, amount: numAmount, method: method || null, chain: chain || null, feesCovered: allocations.length, spilloverAmount }
+  })
+  notifyAdmins('finance', 'admin_request', 'New fee payment request', `${req.user.name} sent a fee payment of $${numAmount.toFixed(2)}.`, { transactionId: rows[0].id, userId: req.user.id })
+
+  // The full transaction (same shape as everywhere else) so the screen can go straight to "add proof"; the old fields stay.
+  res.status(201).json({ transaction: { ...publicTx(rows[0]), id: rows[0].id, amount: numAmount, allocations, spilloverAmount, status: rows[0].status } })
 })
 
 export default router

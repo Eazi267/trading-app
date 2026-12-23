@@ -4,6 +4,7 @@ import { Search } from 'lucide-react'
 import Modal from '../../components/Modal.jsx'
 import { apiRequest } from '../../api/client.js'
 import { useSettings } from '../../context/SettingsContext.jsx'
+import { clientPath, casePath } from '../../utils/adminLinks.js'
 import { ModalSaveButton, useSavedFlag } from './shared.jsx'
 
 // "IDs and references" (Stage 46): the company letters, what every ID looks like, replacing old-style IDs on existing
@@ -13,8 +14,9 @@ const KIND_LABEL = { account: 'Accounts', transaction: 'Transactions', case: 'Su
 const KIND_ONE = { account: 'Account', transaction: 'Transaction', case: 'Support case' }
 
 function linkFor(m) {
-  if (m.kind === 'case') return `/admin/support?case=${m.id}`
-  return `/admin/users/${m.userId}`
+  if (m.kind === 'case') return casePath(m.id)
+  if (m.kind === 'transaction') return clientPath(m.userId, { tab: 'money', tx: m.id })
+  return clientPath(m.userId)
 }
 
 export default function IdsModal({ open, onClose }) {

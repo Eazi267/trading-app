@@ -7,18 +7,15 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
 import { hasPermission } from '../config/adminTiers.js'
+import { adminCan } from '../config/adminNav.js'
 import BottomSheet from './BottomSheet.jsx'
 import { useFavoriteTabs, MAX_TABS, MIN_TABS, ADMIN_DEFAULT_TABS } from '../hooks/useFavorites.js'
 
-// Short names for the tab labels (the full menu keeps the long names).
+// Short names for the CLIENT tab labels (admin pages carry their own `short` name from config/adminNav.js).
 const SHORT = {
   '/dashboard': 'Home', '/markets': 'Markets', '/sessions': 'Invest', '/balance': 'Balance', '/analytics': 'Stats',
   '/transactions': 'Funds', '/transaction-history': 'History', '/referral': 'Refer', '/notifications': 'Alerts',
-  '/support': 'Support', '/kyc': 'Verify', '/settings': 'Settings',
-  // admin pages
-  '/admin/users': 'Clients', '/admin/trading': 'Trade', '/admin/support': 'Inbox', '/admin/broadcast': 'Broadcast', '/admin/cases': 'Cases',
-  '/admin/scenario': 'Conditions', '/admin/referral-campaigns': 'Referral', '/admin/referral-network': 'Network', '/admin/business-settings': 'Business',
-  '/admin/audit-log': 'Audit', '/admin/email-outbox': 'Outbox', '/admin/accounts': 'Admins', '/admin/generate-clients': 'Demo'
+  '/support': 'Support', '/kyc': 'Verify', '/settings': 'Settings'
 }
 
 function TabLink({ page }) {
@@ -27,7 +24,7 @@ function TabLink({ page }) {
   return (
     <NavLink to={page.to} end={page.end} aria-label={t(page.label)} className={({ isActive }) => 'm-bar-tab' + (isActive ? ' active' : '')}>
       <Icon size={21} />
-      <span>{t(SHORT[page.to] || page.label)}</span>
+      <span>{t(page.short || SHORT[page.to] || page.label)}</span>
     </NavLink>
   )
 }
@@ -96,12 +93,13 @@ export default function MobileDock() {
   const unread = isAdmin && can('support') ? unreadForAdminCount : 0
   const alertCount = (can('finance') ? pendingCount : 0) + unread
 
+  // Which page each quick action opens decides who sees it (adminCan reads the same list as the menu and the route guards).
   const adminActions = [
-    can('finance') && { to: '/transactions', icon: ClipboardCheck, gold: true, title: 'Review requests', sub: pendingCount > 0 ? `${pendingCount} waiting for you` : 'Nothing waiting', badge: pendingCount },
+    adminCan(currentUser, '/transactions') && { to: '/transactions', icon: ClipboardCheck, gold: true, title: 'Review requests', sub: pendingCount > 0 ? `${pendingCount} waiting for you` : 'Nothing waiting', badge: pendingCount },
     can('support') && { to: '/admin/support', icon: LifeBuoy, title: 'Support inbox', sub: unread > 0 ? `${unread} unread` : 'All caught up', badge: unread },
-    can('trade') && { to: '/admin/trading', icon: TrendingUp, title: 'Trading console', sub: 'Open positions for clients' },
-    can('support') && { to: '/admin/broadcast', icon: Megaphone, title: 'Broadcast', sub: 'Message every client' },
-    can('resolve') && { to: '/admin/cases', icon: Wrench, title: 'Case resolutions', sub: 'Fix a client’s problem' },
+    adminCan(currentUser, '/admin/trading') && { to: '/admin/trading', icon: TrendingUp, title: 'Trading console', sub: 'Open positions for clients' },
+    can('support') && { to: '/admin/support?tab=broadcast', icon: Megaphone, title: 'Broadcast', sub: 'Message every client' },
+    can('resolve') && { to: '/admin/support?tab=fixes', icon: Wrench, title: 'Fixes & approvals', sub: 'Fix a client’s problem' },
     { to: '/admin/users', icon: Users, title: 'Clients', sub: 'Open an account' }
   ].filter(Boolean)
 

@@ -2,12 +2,13 @@ import { CountryField } from '../components/CountryPhoneFields.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { apiRequest } from '../api/client.js'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { Mail, User, Gift, ArrowRight, ShieldCheck, TrendingUp, Globe2 } from 'lucide-react'
+import { Mail, User, Gift, ArrowRight, Globe2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { COUNTRIES, guessCountryFromTimezone } from '../config/currencies.js'
 import { useLanguage } from '../context/LanguageContext.jsx'
-import LanguageMenu from '../components/LanguageMenu.jsx'
+import AuthShell from '../components/AuthShell.jsx'
+import BrandMark from '../components/BrandMark.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 
 export default function Signup() {
@@ -37,7 +38,7 @@ export default function Signup() {
   const [referralCodeUsed, setReferralCodeUsed] = useState(searchParams.get('ref') || '')
   const [error, setError] = useState('')
   const { signup } = useAuth()
-  const { brand } = useSettings()
+  const { brand, settings } = useSettings()
   const { t } = useLanguage()
   const navigate = useNavigate()
 
@@ -51,26 +52,9 @@ export default function Signup() {
   }
 
   return (
-    <div className="login-split">
-      <div className="login-hero">
-        <div className="login-hero-top">
-          <div className="login-hero-mark"><brand.LogoIcon size={22} /></div>
-          <div className="login-hero-brand">{brand.name}</div>
-          <h2>{t('Create your account and get started today.')}</h2>
-          <p>{t('Track live market prices, manage your portfolio, and stay in control of every account you oversee.')}</p>
-          <div className="login-hero-features">
-            <div className="login-hero-feature"><TrendingUp size={16} /> {t('Live-updating market prices')}</div>
-            <div className="login-hero-feature"><ShieldCheck size={16} /> {t('Secure, role-based account access')}</div>
-            <div className="login-hero-feature"><Globe2 size={16} /> {t('Built for multi-account management')}</div>
-          </div>
-        </div>
-        <div className="login-hero-foot">{t('Built for account managers who value transparency.')}</div>
-      </div>
-
-      <div className="login-form-side">
+    <AuthShell mode="signup">
         <form className="login-card" onSubmit={handleSubmit}>
-          <div className="auth-brand"><span className="auth-brand-mark"><brand.LogoIcon size={18} /></span>{brand.name}</div>
-          <div className="u-ta-right"><LanguageMenu /></div>
+          <div className="auth-brand"><span className="auth-brand-mark"><BrandMark size={18} /></span>{brand.name}</div>
           <h1>{t('Create account')}</h1>
           <p className="login-sub">{t('Join')} {brand.name} {t('in a few seconds')}</p>
 
@@ -119,11 +103,16 @@ export default function Signup() {
             {t('By creating an account you agree to our')} <Link to="/terms" target="_blank">{t('Terms')}</Link> {t('and')} <Link to="/privacy" target="_blank">{t('Privacy Policy')}</Link>.
           </p>
 
+          {settings.supportAccessDefaultOn !== false && (
+            <p className="demo-note" data-testid="support-default-note">
+              {t('New accounts start with support access on, so our team can help if you are away or stuck. Everything they do is shown to you, and you can switch it off any time in Settings.')}
+            </p>
+          )}
+
           <p className="demo-note">
             {t('Already have an account?')} <Link to="/login">{t('Log in')}</Link>
           </p>
         </form>
-      </div>
-    </div>
+    </AuthShell>
   )
 }

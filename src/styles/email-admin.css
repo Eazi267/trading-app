@@ -1,0 +1,70 @@
+/* Stage 53: admin email screens (Email settings dialog, Sent emails page, client Contact tab). Admin pages are not translated. */
+
+.em-status { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); margin-bottom: 14px; }
+.em-status-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.em-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--text-muted); }
+.em-ok .em-dot { background: var(--success); }
+.em-warn .em-dot { background: var(--warning); }
+.em-bad .em-dot { background: var(--danger); }
+.em-status strong { font-size: var(--fs-md); }
+.em-status small, .em-note { color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
+.em-missing { display: flex; flex-wrap: wrap; gap: 6px; }
+.em-missing code, .em-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--text); }
+.em-pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); overflow-x: auto; white-space: pre; margin: 8px 0; -webkit-overflow-scrolling: touch; }
+.em-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.em-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; font-family: inherit; min-height: 40px; }
+.em-btn:hover:not(:disabled) { border-color: var(--accent); }
+.em-btn:disabled { opacity: .55; cursor: default; }
+.em-result { font-size: 13px; line-height: 1.5; }
+.em-result.good { color: var(--success); }
+.em-result.bad { color: var(--danger); }
+
+.em-guide { border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; background: var(--surface); }
+.em-guide > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.em-guide > summary::-webkit-details-marker { display: none; }
+.em-guide[open] > summary { border-bottom: 1px solid var(--border); }
+.em-guide-body { padding: 4px 16px 14px; font-size: 13px; line-height: 1.6; }
+.em-guide-body ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.em-tabs { display: flex; gap: 6px; margin: 12px 0 4px; flex-wrap: wrap; }
+.em-tab { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; font-family: inherit; min-height: 40px; }
+.em-tab[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent-bright); border-color: var(--accent); }
+
+.em-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.em-section h3 { font-size: 14px; margin: 0 0 4px; }
+.em-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.em-tpl { border: 1px solid var(--border); border-radius: 12px; margin-top: 8px; background: var(--surface); }
+.em-tpl > summary { cursor: pointer; padding: 11px 14px; font-size: 13.5px; font-weight: 600; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.em-tpl > summary::-webkit-details-marker { display: none; }
+.em-tpl[open] > summary { border-bottom: 1px solid var(--border); }
+.em-tpl-body { padding: 10px 14px 14px; display: grid; gap: 8px; }
+.em-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-bright); white-space: nowrap; }
+.em-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* Sent emails page */
+.em-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.em-sum > div { padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.em-sum b { display: block; font-size: var(--fs-xl, 22px); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.em-sum span { font-size: var(--fs-xs); color: var(--text-muted); }
+.em-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.em-filters select { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 13.5px; min-height: 40px; font-family: inherit; }
+.em-item { width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; padding: 12px 4px; display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.em-item:first-child { border-top: 0; }
+.em-item:hover { background: var(--surface-2); }
+.em-item .rf-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.em-detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 12px; font-size: 13px; }
+.em-detail dt { color: var(--text-muted); }
+.em-detail dd { margin: 0; word-break: break-word; }
+.em-body { white-space: pre-wrap; word-break: break-word; font-size: 13.5px; line-height: 1.6; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); max-height: 40vh; overflow-y: auto; }
+.em-banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); margin-bottom: 14px; font-size: 13.5px; line-height: 1.5; }
+.em-banner.warn { border-color: var(--warning); }
+.em-banner.bad { border-color: var(--danger); }
+
+@media (max-width: 600px) {
+  .em-grid2 { grid-template-columns: 1fr; }
+  .em-sum { gap: 8px; }
+  .em-sum > div { padding: 10px 12px; }
+  .em-item { flex-wrap: wrap; }
+  .em-detail dl { grid-template-columns: 1fr; gap: 2px; }
+  .em-detail dt { margin-top: 6px; }
+}

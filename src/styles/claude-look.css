@@ -1,0 +1,130 @@
+/* =============================================================
+   Pulse — Stage 57: a calmer "paper and ink" look, inspired by the feel of modern chat apps
+   (warm neutrals, hairline rounded cards, soft corners, soft shadows; the original fonts stay) and
+   combined with the exchange-style rows from Stage 56.
+
+   This file is a LAYER. It only sets looks (colours of neutrals, radii, shadows, small
+   touch details) and never changes layout or behaviour. To go back to the old look, delete the
+   one `@import './claude-look.css'` line in redesign.css — nothing else depends on this file.
+
+   It is inspiration only: no logos, icons, names or artwork from any other product.
+   Accent colours are never touched here, so the brand colour you pick in Business Settings
+   still wins everywhere. The neutral colours below apply to the default palette only; a palette
+   picked in the configurator keeps its own neutrals.
+   ============================================================= */
+
+:root {
+  /* Stage 59: no font is set by this layer any more. Headings use the site's original fonts (Sora / Inter), as before Stage 57. */
+  --hairline: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  --ease-soft: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- warmer neutrals for the dark theme (default palette only; the extra :root makes these win over the token block in redesign.css) ---------- */
+:root[data-theme='dark'][data-accent='ember'],
+:root[data-theme='dark']:not([data-accent]) {
+  --bg: #11100e;
+  --surface: #181714;
+  --surface-2: #211f1b;
+  --text: #f4f1ea;
+  --text-secondary: #b3ad9f;
+  --text-muted: #7f796b;
+  --border: #2b2923;
+  --accent-bg: #241d0e;
+  --shadow-color: rgba(0, 0, 0, 0.5);
+}
+/* light theme: the cream was already warm; only the shadows get softer and the borders finer */
+:root[data-theme='light'][data-accent='ember'] {
+  --border: #e9e1d2;
+  --shadow-color: rgba(80, 58, 20, 0.09);
+}
+:root {
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 55%, transparent), 0 8px 20px -14px var(--shadow-color);
+  --shadow-md: 0 2px 6px -2px color-mix(in srgb, var(--shadow-color) 55%, transparent), 0 16px 34px -20px var(--shadow-color);
+}
+
+/* ---------- headlines: balanced lines (fonts, weights and spacing stay as the site originally had them) ---------- */
+h1, h2, h3, .dz-title, .fx-sec-head h2, .dz-card-head h3, .md-title { text-wrap: balance; }
+p, .dz-muted, .dz-empty, .fx-sec-head p, .fx-tier-desc, .nt-msg { text-wrap: pretty; }
+
+/* ---------- numbers line up in columns (money, prices, balances, P&L) ---------- */
+.mono, .mono-inline, .num, .stat-value, .pnl-up, .pnl-down, .nt-time, td, th,
+[class*='amount'], [class*='pnl'], [class*='price'], [class*='balance'], [class*='-val'] {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ---------- cards: hairline edge, soft shadow, slightly rounder ---------- */
+.dz-card, .fx-card, .ph-card, .ph-bal, .bb-card, .investment-card, .m-sheet, .md-box, .fx-stats, .fx-flist, .fx-faq details {
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+}
+.dz-card, .ph-card, .ph-bal { box-shadow: var(--shadow-sm); }
+.dz-card { border-radius: 20px; }
+.bb-card { border-radius: 18px; }
+
+/* continuous ("squircle") corners where the browser can draw them; others simply keep the round corners above */
+@supports (corner-shape: squircle) {
+  .dz-card, .fx-card, .ph-card, .ph-bal, .bb-card, .investment-card, .md-box, .m-sheet, .fx-stats, .fx-flist, .fx-live, .fx-tier,
+  .login-card, .pg-field, .field-input-wrap input, .field-input-wrap select, .sp-opt, .dz-chip {
+    corner-shape: squircle;
+  }
+  .dz-card, .ph-card, .ph-bal { border-radius: 26px; }
+  .fx-card, .fx-tier { border-radius: 30px; }
+  .md-box, .m-sheet { border-radius: 32px 32px 0 0; }
+  @media (min-width: 601px) { .md-box { border-radius: 28px; } }
+}
+
+/* ---------- touch feel: quick, reversible press feedback (transitions, so a half-finished press can be undone smoothly) ---------- */
+.btn-primary, .dz-btn-o, .tx-btn, .ph-act, .ph-deposit, .pk-seg button, .fx-rail a, .sp-case, .nt-item, .sp-opt, .mk-row, .ph-mrow, .ph-line, .feed-opt, .entity-card.clickable {
+  transition: transform .2s var(--ease-soft), background-color .2s var(--ease-soft), border-color .2s var(--ease-soft), box-shadow .2s var(--ease-soft), color .2s var(--ease-soft);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  .btn-primary:active, .dz-btn-o:active, .tx-btn:active, .ph-act:active, .ph-deposit:active, .pk-seg button:active, .fx-rail a:active, .sp-opt:active, .feed-opt:active { transform: scale(.97); }
+  .sp-case:active, .nt-item:active, .mk-row:active, .ph-mrow:active, .ph-line:active, .entity-card.clickable:active { transform: scale(.992); }
+}
+button, a, [role='button'], input, select, textarea { touch-action: manipulation; }
+
+/* ---------- page header on phones: the intro is secondary, so it is smaller and quieter ---------- */
+@media (max-width: 720px) {
+  .app-shell .dz-title { font-size: 28px; }
+  .app-shell .dz-head .dz-muted { font-size: 13.5px; line-height: 1.5; max-width: 52ch; }
+}
+
+/* ---------- landscape phones / notches: keep content out from under the cut-outs (needs viewport-fit=cover in index.html) ---------- */
+body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+/* ---------- loading skeletons: no motion if the person asked for none ---------- */
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none !important; } }
+
+/* ---------- chat bubbles on Support: warm, rounded ---------- */
+.chat-bubble { border-radius: 20px; }
+.chat-bubble-mine { border-bottom-right-radius: 7px; }
+.chat-bubble-theirs { border-bottom-left-radius: 7px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.chat-composer { align-items: flex-end; }
+.chat-composer textarea { border-radius: 22px; padding: 12px 16px; box-shadow: var(--shadow-sm); }
+.chat-composer .btn-primary { border-radius: 50%; width: 44px; min-width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; }
+
+/* ---------- Undo toast + Ctrl/Cmd+K menu (components/UndoToast.jsx, CommandMenu.jsx) ---------- */
+.ut-wrap { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 400; display: grid; gap: 8px; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); pointer-events: none; }
+.ut { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 18px; background: var(--text); color: var(--bg); box-shadow: var(--shadow-md); font-size: var(--fs-md); animation: utIn .22s var(--ease-soft); }
+.ut span { flex: 1; min-width: 0; }
+.ut button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+@keyframes utIn { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 901px) { .ut-wrap { bottom: 28px; } }
+@media (prefers-reduced-motion: reduce) { .ut { animation: none; } }
+
+.cm-back { position: fixed; inset: 0; z-index: 500; display: flex; align-items: flex-start; justify-content: center; padding: 14vh 16px 16px; background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.cm { width: min(560px, 100%); max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--surface); border: var(--hairline); box-shadow: var(--shadow-lg); }
+.cm-input { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: var(--hairline); color: var(--text-muted); }
+.cm-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
+.cm-list { overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
+.cm-group { padding: 10px 10px 4px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+.cm-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 10px; border: 0; border-radius: 14px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cm-item.on, .cm-item:hover { background: var(--surface-2); }
+.cm-item svg { flex: none; color: var(--text-muted); }
+.cm-item span { flex: 1; min-width: 0; }
+.cm-empty { padding: 22px; text-align: center; color: var(--text-muted); }
+.kbd { display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px; border-radius: 8px; border: var(--hairline); background: var(--surface-2); color: var(--text-muted); font-size: 11px; font-weight: 600; line-height: 1.6; }
+.cm-hint { display: none; }
+@media (hover: hover) and (min-width: 901px) { .cm-hint { display: inline-flex; align-items: center; gap: 6px; } }
+.cm-trigger { width: auto; gap: 8px; padding: 0 12px; }
+@media (max-width: 900px) { .cm-trigger { display: none; } }

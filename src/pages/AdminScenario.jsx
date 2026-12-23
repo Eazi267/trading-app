@@ -6,6 +6,7 @@ import Layout from '../components/Layout.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getTier } from '../config/tiers.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -181,7 +182,7 @@ export default function AdminScenario() {
                 <div key={session.id + symbol} className="rf-item sc-row">
                   <span className="rf-av"><Icon size={15} /></span>
                   <span className="rf-who">
-                    <strong>{symbol} <span className="dz-muted">on</span> <Link to={`/admin/users/${session.userId}`} className="ad-link" style={{ color: 'var(--accent-bright)' }}>{owner?.name || `User #${session.userId}`}</Link></strong>
+                    <strong>{symbol} <span className="dz-muted">on</span> <Link to={clientPath(session.userId, { tab: 'trading' })} className="ad-link" style={{ color: 'var(--accent-bright)' }}>{owner?.name || `User #${session.userId}`}</Link></strong>
                     <span className="dz-muted">{scenario.reset ? `Returning to market (${formatResetTimeLeft(scenario.reset)})` : `${MODE_LABEL[scenario.mode]}, intensity ${scenario.strength}/3`}</span>
                   </span>
                   <span className="sc-actions">
@@ -323,7 +324,7 @@ export default function AdminScenario() {
                 <div key={s.id} className={'rf-item sc-row' + (s.id === selectedSession?.id ? ' sc-selected' : '')}>
                   <span className="rf-av"><Activity size={15} /></span>
                   <span className="rf-who">
-                    <strong><Link to={`/admin/users/${s.userId}`} className="ad-link">{owner?.name || `User #${s.userId}`}</Link> · {tier?.name || s.tierId} · {formatMoney(s.amount)}</strong>
+                    <strong><Link to={clientPath(s.userId, { tab: 'trading' })} className="ad-link">{owner?.name || `User #${s.userId}`}</Link> · {tier?.name || s.tierId} · {formatMoney(s.amount)}</strong>
                     <span className="dz-muted">{formatTimeLeft(s.expiresAt)}</span>
                     <span className="cl-tags">
                       {entries.length === 0 ? <span className="dz-chip">Market-tracking</span> : entries.map(([symbol, scenario]) => (

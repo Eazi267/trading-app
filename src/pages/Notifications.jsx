@@ -1,4 +1,5 @@
 import { useLanguage } from '../context/LanguageContext.jsx'
+import { showUndo } from '../components/UndoToast.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
@@ -27,7 +28,7 @@ function timeOnly(iso) {
 export default function Notifications() {
   const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
-  const { getNotificationsForUser, markAsRead, markAllAsRead } = useNotifications()
+  const { getNotificationsForUser, markAsRead, markAllAsRead, markAsUnread } = useNotifications()
   const [filter, setFilter] = useState('all')
   const [openId, setOpenId] = useState(null)
   const navigate = useNavigate()
@@ -65,7 +66,7 @@ export default function Notifications() {
           <button type="button" role="tab" aria-selected={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}</button>
         </div>
         {unreadCount > 0 && (
-          <button type="button" className="dz-btn-o nt-markall" onClick={() => markAllAsRead(currentUser.id)}>{tr('Mark all as read')}</button>
+          <button type="button" className="dz-btn-o nt-markall" onClick={async () => { const ids = await markAllAsRead(currentUser.id); if (ids?.length) showUndo(tr('All marked as read'), () => markAsUnread(ids)) }}>{tr('Mark all as read')}</button>
         )}
       </div>
 

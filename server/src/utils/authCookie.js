@@ -8,13 +8,13 @@ function sameSite() {
   return ['lax', 'strict', 'none'].includes(v) ? v : 'lax'
 }
 
-function cookieString(value, maxAge) {
+function cookieString(value, maxAge, name = COOKIE_NAME) {
   const ss = sameSite()
   // SameSite=None (site and API on different domains) is only accepted by
   // browsers together with Secure, i.e. HTTPS.
   const secure = process.env.NODE_ENV === 'production' || ss === 'none'
   return [
-    `${COOKIE_NAME}=${value}`,
+    `${name}=${value}`,
     'Path=/',
     'HttpOnly',
     `SameSite=${ss.charAt(0).toUpperCase() + ss.slice(1)}`,
@@ -30,13 +30,30 @@ export function clearAuthCookie(res) {
   res.append('Set-Cookie', cookieString('', 0))
 }
 
-export function readAuthCookie(req) {
+function readCookie(req, name) {
   const header = req.headers.cookie || ''
   for (const part of header.split(';')) {
     const i = part.indexOf('=')
-    if (i > -1 && part.slice(0, i).trim() === COOKIE_NAME) return decodeURIComponent(part.slice(i + 1).trim())
+    if (i > -1 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim())
   }
   return null
+}
+
+export function readAuthCookie(req) {
+  return readCookie(req, COOKIE_NAME)
+}
+
+// "Sign in as this client" (Stage 54): a second, short cookie next to the admin's own login cookie. The admin's login is
+// never replaced, so ending the view simply drops this cookie and the admin is still signed in as themselves.
+export const VIEW_AS_COOKIE = 'pulse_view_as'
+export function setViewAsCookie(res, id, maxAgeSeconds) {
+  res.append('Set-Cookie', cookieString(id, maxAgeSeconds, VIEW_AS_COOKIE))
+}
+export function clearViewAsCookie(res) {
+  res.append('Set-Cookie', cookieString('', 0, VIEW_AS_COOKIE))
+}
+export function readViewAsCookie(req) {
+  return readCookie(req, VIEW_AS_COOKIE)
 }
 
 // Browsers attach cookies automatically, even to requests a hostile website

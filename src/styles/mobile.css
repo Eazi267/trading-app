@@ -286,24 +286,13 @@ html, body { overscroll-behavior-y: contain; }
 
 /* ---------- 4. public landing + login header ---------- */
 @media (max-width: 560px) {
-  .hx-nav { height: 60px; padding: 0 14px; gap: 8px; }
-  .hx-brand { min-width: 0; gap: 8px; font-size: var(--fs-xl); flex: 0 1 auto; }
-  .hx-brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hx-mark { flex: none; }
-  .hx-spacer { flex: 1 1 0; min-width: 0; }
-  .hx-login { flex: none; white-space: nowrap; padding: 8px 10px; font-size: var(--fs-md); }
-  .hx-nav .btn-primary { flex: none; white-space: nowrap; padding: 8px 14px; font-size: var(--fs-md); border-radius: var(--radius-pill); gap: 5px; }
-  .hx-nav .btn-primary svg { display: none; }
-  .hx-cta { gap: 14px; }
-  .hx-cta .btn-primary { flex: 1 1 auto; justify-content: center; border-radius: var(--radius-md); }
-
-  .home-nav { padding: 10px 14px; flex-wrap: nowrap; gap: 8px; }
+  .home-nav { height: 60px; padding: 0 14px; gap: 8px; }
   .home-nav-brand { min-width: 0; font-size: var(--fs-xl); gap: 8px; }
   .home-nav-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .home-nav-mark { flex: none; }
   .home-nav-actions { flex: none; gap: 4px; }
   .home-nav-login { white-space: nowrap; padding: 8px 8px; }
-  .home-nav-cta { white-space: nowrap; padding: 8px 14px; border-radius: var(--radius-pill); }
+  a.home-nav-cta { white-space: nowrap; padding: 8px 14px; }
   .home-nav-cta svg { display: none; }
 }
 .cta-short { display: none; }
@@ -370,14 +359,7 @@ html, body { overscroll-behavior-y: contain; }
   .page-content { padding-bottom: 116px; }
 }
 
-/* login on phones: form sits in a card, roomier button */
-@media (max-width: 600px) {
-  .login-form-side { padding: 18px 14px 28px; align-items: flex-start; }
-  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 22px 18px 20px;
-    box-shadow: 0 1px 2px var(--shadow-color), 0 14px 32px -22px var(--shadow-color); width: 100%; }
-  .login-card .btn-primary { height: 48px; border-radius: var(--radius-md); margin-top: 6px; font-size: var(--fs-lg); }
-  .login-card a[href*="forgot"] { display: inline-block; margin: 4px 0 10px; }
-}
+/* login on phones: see phone-front.css (dark header + form sheet) */
 
 /* Transaction history summary: one card, headline figure + two columns (no boxes inside a box) */
 @media (max-width: 600px) {
@@ -968,6 +950,7 @@ html, body { overscroll-behavior-y: contain; }
 .cl-line { display: none; }
 @media (max-width: 600px) {
   .cl-tags, .cl-row .cl-tags { display: none; }
+  .au-row .cl-tags { display: flex; } /* Stage 47: the audit entry's detail chips (case, transaction, session links) must show on a phone */
   .cl-line { display: block; font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cl-row { padding: 10px 2px; gap: 10px; align-items: center; background: transparent; border-radius: 0; }
   .cl-row .rf-av { width: 36px; height: 36px; font-size: var(--fs-xs); flex: none; }
@@ -1028,34 +1011,6 @@ html, body { overscroll-behavior-y: contain; }
 .fee-pay-btn:hover:not(:disabled){background:var(--accent-bright);color:#fff}
 .fee-pay-btn:disabled{opacity:.6;cursor:default}
 
-/* Stage 28 — public Home, phone only (desktop untouched) */
-@media (max-width:600px){
-  .hx-sec{padding-top:28px}
-  .hx-band{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  /* tiers → swipe cards */
-  .hx-tiers{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .hx-tiers::-webkit-scrollbar{display:none}
-  .hx-tiers .hx-tier{flex:0 0 78%;scroll-snap-align:center;padding:14px;gap:6px}
-  .hx-tiers .hx-tier > p{display:none}
-  .hx-tiers .hx-kv{padding:5px 0;font-size:var(--fs-sm)}
-  .hx-tiers .hx-tier .btn-primary{margin-top:6px;padding:9px;font-size:var(--fs-sm)}
-  /* instruments table → list rows */
-  .hx-table{padding:4px 12px;overflow:visible}
-  .hx-table table,.hx-table tbody{display:block;width:100%}
-  .hx-table thead{display:none}
-  .hx-table tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"sym price" "src price";align-items:center;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--border)}
-  .hx-table tr:last-child{border-bottom:none}
-  .hx-table td{display:block;padding:0;border:none}
-  .hx-table td:nth-child(1){grid-area:sym}
-  .hx-table td:nth-child(2){display:none}
-  .hx-table td:nth-child(3){grid-area:src;padding-left:40px}
-  .hx-table td:nth-child(4){grid-area:price;font-size:var(--fs-md);white-space:nowrap}
-  /* features + steps → compact swipe */
-  .hx-feats,.hx-steps{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
-  .hx-feats::-webkit-scrollbar,.hx-steps::-webkit-scrollbar{display:none}
-  .hx-feats > .hx-card,.hx-steps > .hx-card{flex:0 0 72%;scroll-snap-align:center;padding:14px}
-}
-
 /* Stage 29 — transaction type tag on Awaiting rows */
 .rq-type{font-weight:700;font-size:var(--fs-xs);letter-spacing:.02em;text-transform:uppercase;color:var(--text-muted)}
 .rq-type-deposit{color:#2ecc71}
@@ -1072,3 +1027,94 @@ html, body { overscroll-behavior-y: contain; }
 /* The floating customise button no longer covers the last row of a page when scrolled to the bottom (desktop). */
 @media (min-width: 901px) { .page-content { padding-bottom: 88px; } }
 
+
+/* =====================================================================
+   Stage 50 — phone pass: touch comfort.
+   Appended LAST on purpose: utilities.css loads after this file, so the safety rules
+   below use !important, and later rules here win over the older phone rules above.
+   ===================================================================== */
+
+/* Phones should not rescale text when turned sideways, and taps should react at once
+   (touch-action: manipulation removes the old double-tap-to-zoom wait). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, select, summary, label, [role="button"], [role="tab"], [role="switch"] { touch-action: manipulation; }
+
+/* iPhones zoom the whole page when a field smaller than 16px gets focus, and often stay zoomed.
+   16px stops that. It only applies on phones and touch tablets, so desktop forms keep their size. */
+@media (max-width: 600px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):not([type="button"]):not([type="submit"]),
+  select, select[class],
+  textarea, textarea[class] { font-size: 16px !important; }
+  select { min-height: 40px; }
+  .lang-menu select { padding: 8px 8px !important; }
+}
+
+/* Tap targets. A finger needs about 40px; many small controls were 15–30px.
+   Small icon buttons get an invisible bigger tap area (the layout does not change);
+   text links and pills get real height. Touch screens only ("pointer: coarse"). */
+@media (pointer: coarse) {
+  /* invisible tap area around tiny icon-only controls */
+  .copy-btn::after, .pw-eye::after, .pk-dots button::after, a.dz-chip::after, .auth-forgot::after, .fx-ghost::after, .sp-info a::after, .idlink-a::after, .dz-card-head a::after, .toggle-switch::after {
+    content: ""; position: absolute;
+  }
+  .copy-btn::after { inset: -12px; }
+  .pw-eye::after { inset: -10px; }
+  .pk-dots button::after { inset: -14px -3px; }
+  a.dz-chip::after { inset: -10px -4px; }
+  .auth-forgot::after, .fx-ghost::after, .sp-info a::after, .idlink-a::after, .dz-card-head a::after { inset: -12px -4px; }
+  .toggle-switch::after { inset: -10px -4px; }
+  .pk-dots button, a.dz-chip, .auth-forgot, .fx-ghost, .sp-info a, .idlink-a, .dz-card-head a { position: relative; }
+
+  /* public footer links: real height, no wasted gap between rows */
+  .home-footer-links { gap: 0 14px !important; }
+  .home-footer-links a, .home-footer-links button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; }
+
+  /* top bar of the public pages */
+  .home-nav-brand, .home-nav-login { display: inline-flex; align-items: center; min-height: 40px; }
+
+  /* back links, buttons, filter pills, console pills */
+  .cd-back { min-height: 40px; padding: 8px 12px 8px 0; margin-bottom: 4px; }
+  .dz-btn-o, .dz-btn, .btn-primary, .tx-btn { min-height: 38px; }
+  .dz-range, .cd-attn-chip, .hc-cat, .cs-tab, .tm-seg button { min-height: 36px; }
+  .tm-seg button { min-width: 40px; }
+  .tm-symbol, .tm-mini, .segment-tab { min-height: 40px; }
+  .ph-eye { padding: 12px; margin: -12px; }
+
+  /* a little press feedback where there was none */
+  .dz-btn-o:active, .dz-range:active, .cd-attn-chip:active, .hc-cat:active, .tm-symbol:active, .segment-tab:active { transform: scale(.97); }
+}
+
+/* The public top bar is tight: with a 16px language box and 40px-tall links the brand name was squeezed to "Pul…".
+   Keep the language box narrow and drop its little icon on phones. */
+@media (max-width: 560px) {
+  .home-nav .lang-menu > svg { display: none; }
+  .home-nav .lang-menu select { padding: 6px 4px 6px 8px !important; min-height: 36px; width: 96px; max-width: 96px; text-overflow: ellipsis; }
+  .home-nav-actions { gap: 2px; }
+}
+
+/* Card headers: a title next to full-width action buttons (Audit log "72 entries" + Refresh / Export) used to overlap.
+   Let the header wrap onto a second line instead. */
+@media (max-width: 600px) {
+  .dz-card-head { flex-wrap: wrap; gap: 8px 12px; }
+}
+
+/* Cookie banner: it was about a quarter of the screen tall. Now: smaller text, no icon, three buttons in one row. */
+@media (max-width: 600px) {
+  .ck-banner { left: 10px; right: 10px; bottom: calc(82px + env(safe-area-inset-bottom)); padding: 12px; gap: 8px; align-items: flex-start; }
+  .ck-ico { display: none; }
+  .ck-banner p { flex: 1 1 100%; font-size: var(--fs-xs); line-height: 1.45; }
+  .ck-actions { gap: 6px; flex-wrap: nowrap; }
+  .ck-actions button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 8px 6px; font-size: var(--fs-xs); line-height: 1.15; }
+  .ck-actions .btn-primary { flex: 1.2 1 0; margin: 0; }
+}
+
+/* Use the VISIBLE screen height on phones (100vh is taller than what you can see while the browser bar is showing). */
+@supports (height: 100dvh) {
+  .app-shell, .home, .login-split, .auth-solo { min-height: 100dvh; }
+  @media (max-width: 600px) {
+    .login-form-side { min-height: 100dvh; }
+    .md-box { max-height: 90dvh; }
+    .as-panel { max-height: 86dvh; }
+  }
+  .m-sheet { max-height: 88dvh; }
+}

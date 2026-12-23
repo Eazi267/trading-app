@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -15,6 +15,9 @@ import { X } from 'lucide-react'
 // the whole screen. The portal sidesteps the whole problem by
 // leaving that DOM subtree entirely.
 export default function Modal({ open, onClose, title, description, children, wide = false }) {
+  // Phones: drag the top of the sheet down to close it (the same gesture as BottomSheet). Desktop dialogs ignore it.
+  const [dragY, setDragY] = useState(0)
+  const drag = useRef(null)
   // The page behind a dialog must not scroll while it is open.
   useEffect(() => {
     if (!open) return undefined
@@ -33,42 +36,43 @@ export default function Modal({ open, onClose, title, description, children, wid
 
   if (!open) return null
 
+  function onGrabStart(e) { if (window.innerWidth <= 600) drag.current = { y: e.touches[0].clientY, t: Date.now() } }
+  function onGrabMove(e) { if (drag.current) setDragY(Math.max(0, e.touches[0].clientY - drag.current.y)) }
+  function onGrabEnd() {
+    const d = drag.current
+    drag.current = null
+    // a long pull, or a quick flick, closes it; anything less springs back
+    const quick = d && dragY > 40 && Date.now() - d.t < 260
+    setDragY(0)
+    if (d && (dragY > 110 || quick)) onClose?.()
+  }
+
+  // Layout lives in styles/dash.css (.md-*), not in inline styles, so the phone rules there can turn
+  // the dialog into a bottom sheet. Inline styles always beat stylesheet rules, which is why the old
+  // phone "sheet" rules never applied.
   return createPortal(
-    <div
-      className="md-wrap"
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 20, zIndex: 200
-      }}
-    >
+    <div className="md-wrap" onClick={onClose}>
       <div
-        className="md-box"
+        className={'md-box' + (wide ? ' md-wide' : '')}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18,
-          width: '100%', maxWidth: wide ? 960 : 480, maxHeight: wide ? '92vh' : '85vh', overflowY: 'auto', overscrollBehavior: 'contain',
-          boxShadow: 'var(--shadow-lg)'
-        }}
+        style={dragY ? { transform: `translateY(${dragY}px)`, transition: 'none', animation: 'none' } : undefined}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '20px 22px 0' }}>
+        <div className="md-top" onTouchStart={onGrabStart} onTouchMove={onGrabMove} onTouchEnd={onGrabEnd} onTouchCancel={onGrabEnd}>
+        <span className="md-grab" aria-hidden="true" />
+        <div className="md-head">
           <div>
-            <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
-            {description && <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>{description}</p>}
+            <h2 className="md-title">{title}</h2>
+            {description && <p className="md-desc">{description}</p>}
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4, flex: 'none' }}
-          >
+          <button onClick={onClose} aria-label="Close" className="md-close">
             <X size={18} />
           </button>
         </div>
-        <div style={{ padding: 22 }}>{children}</div>
+        </div>
+        <div className="md-body">{children}</div>
       </div>
     </div>,
     document.body

@@ -5,7 +5,6 @@ import { useEmail } from './EmailContext.jsx'
 import { useSettings } from './SettingsContext.jsx'
 import { requestDepositVerification } from '../services/blockchainVerification.js'
 import { useNotifications } from './NotificationContext.jsx'
-import { getTier } from '../config/tiers.js'
 import { preferencesAllowed } from '../utils/consent.js'
 import { apiRequest, getToken } from '../api/client.js'
 import { visibleInterval } from '../utils/visibleInterval.js'
@@ -61,26 +60,6 @@ export function positionEquity(position, currentPrices) {
   const directionSign = position.direction === 'short' ? -1 : 1
   const pnl = position.marginAmount * position.leverage * directionSign * ((price - position.entryPrice) / position.entryPrice)
   return position.marginAmount + pnl
-}
-
-// Pure function, no React state — figures out what a session would
-// settle to RIGHT NOW if every open position closed at the given
-// price snapshot. Used identically by manual close and auto-expiry
-// close, so the math can never drift between the two paths.
-function computeSessionSettlement(session, currentPrices) {
-  const tier = getTier(session.tierId)
-  const positionsEquity = session.positions.reduce((sum, p) => sum + positionEquity(p, currentPrices), 0)
-  const endValue = session.cash + positionsEquity
-  const rawPnl = endValue - session.amount
-  const cappedGain = tier ? session.amount * tier.maxPayoutMultiplier : rawPnl
-  // Gains are capped at the tier's multiplier. Losses are NEVER
-  // capped — a real loss is paid out in full, however large.
-  const payout = rawPnl > 0 ? Math.min(rawPnl, cappedGain) : rawPnl
-  // The portion of a real gain ABOVE the cap is never discarded —
-  // it's held as a separate pending amount for admin review (see
-  // closeSession/auto-expiry), rather than silently disappearing.
-  const excessPending = rawPnl > cappedGain ? rawPnl - cappedGain : 0
-  return { endValue, rawPnl, payout, excessPending }
 }
 
 // Amount actually owed on a fee RIGHT NOW — the discounted price if a
@@ -466,10 +445,11 @@ export function AppProvider({ children }) {
   // ALL the checks (tier limits, real available balance, Managed vs
   // Direct mode) and creates the record; we just send the request and
   // refetch. Returns { session } on success or { error } on failure.
-  async function startSession(targetUserId, tierId, amount, durationDays) {
+  async function startSession(targetUserId, tierId, amount, durationDays, idempotencyKey) {
     const result = await apiRequest('/api/sessions', {
       method: 'POST',
-      body: { targetUserId, tierId, amount: Number(amount), durationDays }
+      body: { targetUserId, tierId, amount: Number(amount), durationDays },
+      idempotencyKey
     })
     if (result.error) return { error: result.error }
     await refreshSessions()
@@ -684,10 +664,10 @@ export function AppProvider({ children }) {
       ? { type, amount, method: details.withdrawalMethod, chain: details.withdrawalChain || null }
       : { type, amount, method: details.depositMethod, chain: details.depositChain || null, note: details.depositReference?.trim() || undefined }
 
-    const result = await apiRequest('/api/transactions', { method: 'POST', body })
+    const result = await apiRequest('/api/transactions', { method: 'POST', body, idempotencyKey: details.idempotencyKey })
     if (result.error) return { error: result.error }
     await refreshTransactions()
-    return { ok: true, verification }
+    return { ok: true, verification, transaction: result.transaction || null }
   }
 
   // ADMIN-ONLY: charges a client a fee, immediately — this is
@@ -796,11 +776,13 @@ export function AppProvider({ children }) {
     // with what the server actually applies once approved.
     const result = await apiRequest('/api/fees/pay', {
       method: 'POST',
-      body: { amount, method: meta.depositMethod || undefined, chain: meta.depositChain || undefined, note: meta.depositReference || undefined }
+      body: { amount, method: meta.depositMethod || undefined, chain: meta.depositChain || undefined, note: meta.depositReference || undefined },
+      idempotencyKey: meta.idempotencyKey
     })
     if (result.error) return { error: result.error }
     await refreshTransactions()
-    return { ok: true, amount, spilloverAmount: result.transaction?.spilloverAmount }
+    // Stage 60: the new request's id, so the screen can go straight to "send it and add proof"
+    return { ok: true, amount, spilloverAmount: result.transaction?.spilloverAmount, transaction: result.transaction }
   }
 
   // Every fee still marked outstanding for this user, oldest first —
@@ -940,11 +922,13 @@ export function AppProvider({ children }) {
   // split, the 3 status-pill CSS classes) needs to know a 4th state
   // exists. clientConfirmed is a separate flag the admin's pending
   // queue reads to show "Awaiting review" instead of a plain request.
-  async function submitDepositProof(id, screenshots) {
+  // Stage 60: proof = screenshots and / or the transaction ID (`reference`); at least one of them.
+  async function submitDepositProof(id, screenshots, idempotencyKey, reference = '') {
     const tx = transactions.find((t) => t.id === id)
     if (!tx) return { error: 'Transaction not found.' }
-    if (!screenshots || screenshots.length === 0) return { error: 'Add at least one screenshot.' }
-    const result = await apiRequest(`/api/transactions/${id}/proof`, { method: 'POST', body: { screenshots } })
+    const ref = String(reference || '').trim()
+    if ((!screenshots || screenshots.length === 0) && !ref) return { error: 'Add a screenshot or the transaction ID.' }
+    const result = await apiRequest(`/api/transactions/${id}/proof`, { method: 'POST', body: { screenshots: screenshots || [], ...(ref ? { reference: ref } : {}) }, idempotencyKey })
     if (result.error) return { error: result.error }
     await refreshTransactions()
     return { ok: true }
@@ -990,6 +974,7 @@ export function AppProvider({ children }) {
   async function disputeTransaction(id, reason, note) {
     const result = await apiRequest(`/api/transactions/${id}/dispute`, { method: 'POST', body: { reason, note } })
     if (result.error) return { error: result.error, caseId: result.caseId }
+    await refreshTransactions() // a pending request recorded by support is cancelled by the server when disputed
     return { ok: true, caseId: result.caseId }
   }
 

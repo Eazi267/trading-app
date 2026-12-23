@@ -1,0 +1,24 @@
+/* Stage 62: the confirmation dialog (components/ConfirmDialog.jsx) */
+.cfd { display: grid; gap: 14px; }
+.cfd-facts { margin: 0; display: grid; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.cfd-fact { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 11px 14px; font-size: 13.5px; border-top: 1px solid var(--border); }
+.cfd-fact:first-child { border-top: 0; }
+.cfd-fact dt { color: var(--text-muted); flex: 0 0 auto; }
+.cfd-fact dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.cfd-mono { font-size: 12.5px; word-break: break-all; font-weight: 500; }
+.cfd-warn { margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--text); }
+.cfd-warn svg { flex: 0 0 auto; margin-top: 2px; color: var(--warning); }
+.cfd-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; min-height: 44px; cursor: pointer; }
+.cfd-check input { width: 20px; height: 20px; flex: 0 0 auto; margin-top: 1px; }
+.cfd-actions { display: flex; gap: 10px; }
+.cfd-btn { flex: 1 1 0; min-height: 48px; justify-content: center; display: inline-flex; align-items: center; font: inherit; font-weight: 600; border-radius: 12px; cursor: pointer; }
+.cfd-danger { border: 0; background: var(--danger); color: #fff; }
+.cfd-go:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 480px) {
+  .cfd-actions { flex-direction: column-reverse; }
+}
+
+/* Stage 62: fee mode on the deposit page: the amount is chosen by the client, with a one-tap "use the full amount" */
+.fee-owed { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+.fee-owed b { font-weight: 700; }
+.fee-owed-btn { appearance: none; border: 1px solid var(--accent-bright); background: transparent; color: var(--accent-bright); border-radius: 999px; padding: 8px 14px; min-height: 36px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }

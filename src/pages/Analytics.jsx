@@ -14,7 +14,7 @@ import {
   getTradeStats, getProfitBreakdown, getROI,
   getAssetAllocation, getTradingActivity
 } from '../utils/analytics.js'
-import AdminAnalyticsView from './AdminAnalyticsView.jsx'
+import AdminAnalyticsView from './admin/overview/AdminAnalyticsView.jsx'
 import PhoneAnalytics from '../components/PhoneAnalytics.jsx'
 import { buildPerformanceSeries } from '../components/PortfolioPerformance.jsx'
 

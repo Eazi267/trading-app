@@ -11,6 +11,9 @@ export function requireOtp(resolve) {
     try {
       const op = typeof resolve === 'function' ? resolve(req) : resolve
       if (!op || req.user?.role !== 'user' || !otpRequiredFor(op)) return next()
+      // Assist mode (Stage 55): the client has already agreed by handing over their support key, and the emailed code
+      // would go to the client's inbox, not to the person helping. (Only the few actions in utils/assistRules.js get here.)
+      if (req.viewAs?.mode === 'assist') return next()
       if (!req.user.email_verified_at) {
         return res.status(403).json({ error: 'Verify your email address first (see the banner at the top), then try again. We email a confirmation code for this action.', verifyEmailRequired: true })
       }

@@ -7,15 +7,20 @@ import cors from 'cors'
 import helmet from 'helmet'
 import compression from 'compression'
 import rateLimit from 'express-rate-limit'
+import { publicIdMiddleware, guardRouter } from './utils/publicIds.js'
 import authRouter from './routes/auth.js'
+import viewAsRouter from './routes/viewAs.js'
+import supportKeyRouter from './routes/supportKey.js'
 import twoFactorRouter from './routes/twoFactor.js'
 import otpRouter from './routes/otp.js'
 import accountEmailRouter from './routes/accountEmail.js'
 import { emailDeliveryConfigured } from './utils/mailer.js'
+import { devUidLoginSwitchedOn, devUidLoginEnabled, looksLikeAHost } from './utils/devUidLogin.js'
 import transactionsRouter from './routes/transactions.js'
 import usersRouter from './routes/users.js'
 import settingsRouter from './routes/settings.js'
 import adminRouter from './routes/admin.js'
+import adminSearchRouter from './routes/adminSearch.js'
 import supportRouter from './routes/support.js'
 import feesRouter from './routes/fees.js'
 import sessionsRouter from './routes/sessions.js'
@@ -55,6 +60,19 @@ if (isProduction && process.env.JWT_SECRET.length < 32) {
   console.error('JWT_SECRET is too short for production. Use at least 32 random characters (see README).')
   process.exit(1)
 }
+if (isProduction && !process.env.PUBLIC_ID_KEY) {
+  // Stage 48: row ids are shown as scrambled tokens. Without its own key the scrambling is derived
+  // from JWT_SECRET, which works, but then rotating JWT_SECRET would silently change every id in every link.
+  console.warn('PUBLIC_ID_KEY is not set, so public ids are derived from JWT_SECRET. Set its own random value in .env and back it up (see .env.example).')
+}
+// The "user id works as password" testing shortcut must never exist on a live site. Fail closed: refuse to start.
+if (devUidLoginSwitchedOn() && looksLikeAHost()) {
+  console.error('DEV_UID_LOGIN is switched on, but this looks like a live server (NODE_ENV=production or a hosting service was detected). That shortcut lets anyone who knows a user id sign in with no password, so the server will not start. Delete DEV_UID_LOGIN from the environment (see README).')
+  process.exit(1)
+}
+if (devUidLoginEnabled()) {
+  console.warn('DEV_UID_LOGIN is ON: on this computer or your home network, a client user id works as that client\'s password. For local testing only. Never set it on a host.')
+}
 if (isProduction && !process.env.CORS_ORIGIN) {
   console.error('CORS_ORIGIN is not set. In production set it to your website address, e.g. https://yourdomain.com')
   process.exit(1)
@@ -62,7 +80,7 @@ if (isProduction && !process.env.CORS_ORIGIN) {
 
 if (isProduction && !emailDeliveryConfigured()) {
   if (process.env.REQUIRE_VERIFIED_EMAIL === '1') {
-    console.error('REQUIRE_VERIFIED_EMAIL=1 but no email provider is set up, so nobody could verify. Set EMAIL_PROVIDER, RESEND_API_KEY and EMAIL_FROM (see README).')
+    console.error('REQUIRE_VERIFIED_EMAIL=1 but no email provider is set up, so nobody could verify. Set EMAIL_PROVIDER=smtp (with SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM) or EMAIL_PROVIDER=resend (see README).')
     process.exit(1)
   }
   console.warn('WARNING: no email provider configured. Verification and password-reset emails will NOT be sent.')
@@ -99,31 +117,37 @@ app.use('/api', rateLimit({
   message: { error: 'Too many requests. Please slow down and try again shortly.' }
 }))
 
-app.use('/api/otp', otpRouter)
-app.use('/api/auth/2fa', twoFactorRouter)
-app.use('/api/auth', accountEmailRouter)
-app.use('/api/auth', authRouter)
-app.use('/api/transactions', transactionsRouter)
-app.use('/api/users', usersRouter)
-app.use('/api/settings', settingsRouter)
-app.use('/api/admin/controls', adminControlsRouter)
-app.use('/api/admin/ids', idsRouter)
-app.use('/api/admin/email', clientEmailRouter)
-app.use('/api/admin', adminRouter)
-app.use('/api/support', supportRouter)
-app.use('/api/fees', feesRouter)
-app.use('/api/sessions', sessionsRouter)
-app.use('/api/prices', pricesRouter)
-app.use('/api/scenarios', scenariosRouter)
-app.use('/api/geo', geoRouter)
-app.use('/api/notifications', notificationsRouter)
-app.use('/api/referrals', referralsRouter)
-app.use('/api/bonuses', bonusesRouter)
-app.use('/api/support-actions', supportActionsRouter)
-app.use('/api/kyc', kycRouter)
-app.use('/api/audit', auditRouter)
-app.use('/api/trades', tradesRouter)
-app.use('/api/statements', statementsRouter)
+// Stage 48: row ids leave the server as scrambled tokens and come back as numbers (see utils/publicIds.js).
+app.use('/api', publicIdMiddleware)
+
+app.use('/api/otp', guardRouter(otpRouter))
+app.use('/api/auth/2fa', guardRouter(twoFactorRouter))
+app.use('/api/auth', guardRouter(accountEmailRouter))
+app.use('/api/auth', guardRouter(authRouter))
+app.use('/api/view-as', guardRouter(viewAsRouter))
+app.use('/api/support-key', guardRouter(supportKeyRouter))
+app.use('/api/transactions', guardRouter(transactionsRouter))
+app.use('/api/users', guardRouter(usersRouter))
+app.use('/api/settings', guardRouter(settingsRouter))
+app.use('/api/admin/controls', guardRouter(adminControlsRouter))
+app.use('/api/admin/ids', guardRouter(idsRouter))
+app.use('/api/admin/email', guardRouter(clientEmailRouter))
+app.use('/api/admin/search', guardRouter(adminSearchRouter))
+app.use('/api/admin', guardRouter(adminRouter))
+app.use('/api/support', guardRouter(supportRouter))
+app.use('/api/fees', guardRouter(feesRouter))
+app.use('/api/sessions', guardRouter(sessionsRouter))
+app.use('/api/prices', guardRouter(pricesRouter))
+app.use('/api/scenarios', guardRouter(scenariosRouter))
+app.use('/api/geo', guardRouter(geoRouter))
+app.use('/api/notifications', guardRouter(notificationsRouter))
+app.use('/api/referrals', guardRouter(referralsRouter))
+app.use('/api/bonuses', guardRouter(bonusesRouter))
+app.use('/api/support-actions', guardRouter(supportActionsRouter))
+app.use('/api/kyc', guardRouter(kycRouter))
+app.use('/api/audit', guardRouter(auditRouter))
+app.use('/api/trades', guardRouter(tradesRouter))
+app.use('/api/statements', guardRouter(statementsRouter))
 
 // Optional: let this server also serve the built website (the Vite `dist`
 // folder), so the site and the API live on ONE address. No separate frontend

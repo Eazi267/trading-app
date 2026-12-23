@@ -3,6 +3,7 @@ import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 import { getAllScenarios, getSessionScenarios, applyScenario, startReset, RESET_DURATIONS } from '../services/scenarioEngine.js'
+import { encodeId } from '../utils/publicIds.js'
 
 const router = Router()
 
@@ -31,7 +32,11 @@ async function loadDemoSession(req, res) {
   return s
 }
 
-router.get('/', (req, res) => res.json({ scenarios: getAllScenarios(), scope: scenarioScope() }))
+// The list is keyed by session number, and object KEYS are not scrambled automatically, so do it here (Stage 48).
+router.get('/', (req, res) => res.json({
+  scenarios: Object.fromEntries(Object.entries(getAllScenarios()).map(([sessionId, bySymbol]) => [encodeId(Number(sessionId)), bySymbol])),
+  scope: scenarioScope()
+}))
 
 // Symbols look like "BTC/USD" (they contain a slash), so the symbol travels in the request body, not the URL.
 router.post('/:sessionId', async (req, res) => {

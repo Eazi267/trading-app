@@ -1,6 +1,7 @@
 import { pool } from '../db.js'
 import { sendMail, emailMode } from './mailer.js'
 import { autoTransactionEmailsOn } from './appControls.js'
+import { getEmailConfig, buildTemplateEmail, buildFreeEmail, frameHtml } from './emailTemplates.js'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const money = (n) => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -22,7 +23,7 @@ export async function buildTransactionEmail(user, tx, event) {
   const brand = await brandName()
   const what = tx.type === 'deposit' ? 'deposit' : 'withdrawal'
   const method = METHODS[tx.method] ? ` via ${METHODS[tx.method]}${tx.chain ? ` (${tx.chain})` : ''}` : ''
-  const ref = `#${tx.id}`
+  const ref = tx.ref || 'your request'
   const when = new Date(tx.created_at || Date.now()).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
   const amount = money(tx.amount)
   const lines = {
@@ -42,33 +43,48 @@ export async function buildTransactionEmail(user, tx, event) {
     }
   }[event]
   const text = `Hi ${user.name},\n\n${lines.body}\n\nReference: ${ref}\nRequested: ${when}\n\nIf you didn't make this request, contact support immediately.\n\n${brand}\n`
-  const html = `<p>Hi ${esc(user.name)},</p><p>${esc(lines.body)}</p><p>Reference: <strong>${ref}</strong><br>Requested: ${when}</p><p>If you didn't make this request, contact support immediately.</p><p>${esc(brand)}</p>`
+  const html = await frameHtml(`<p style="margin:0 0 14px">Hi ${esc(user.name)},</p><p style="margin:0 0 14px">${esc(lines.body)}</p><p style="margin:0 0 14px">Reference: <strong>${esc(ref)}</strong><br>Requested: ${when}</p><p style="margin:0 0 14px">If you didn't make this request, contact support immediately.</p><p style="margin:0">${esc(brand)}</p>`)
   return { subject: lines.subject, text, html }
 }
 
-export async function buildCustomEmail(user, subject, message) {
-  const brand = await brandName()
-  const text = `Hi ${user.name},\n\n${message}\n\n${brand}\n`
-  const html = `<p>Hi ${esc(user.name)},</p>${esc(message).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}<p>${esc(brand)}</p>`
-  return { subject, text, html }
+// A free-form message from an admin. support = true ends it with the support signature instead of the brand name.
+export async function buildCustomEmail(user, subject, message, { support = false } = {}) {
+  return buildFreeEmail(user, subject, message, { support })
 }
 
-// Sends one email to a client and records it in sent_emails.
-// Returns { status: 'sent' | 'logged' | 'skipped' | 'failed', error? }.
-export async function sendClientEmail({ user, kind, subject, text, html, sentBy = null, transactionId = null }) {
-  let status, error = null
+export { buildTemplateEmail }
+
+// Sends one email to a client and records it in sent_emails (address, text, how it was delivered, the case it belongs to).
+// Returns { status: 'sent' | 'logged' | 'skipped' | 'failed', error?, id }.
+// `error` is a plain-words reason an admin can act on (see friendlyMailError in mailer.js).
+export async function sendClientEmail({ user, kind, subject, text, html, sentBy = null, transactionId = null, supportCaseId = null }) {
+  let status, error = null, provider = emailMode()
   try {
-    const r = await sendMail({ to: user.email, subject, text, html })
+    const cfg = await getEmailConfig()
+    const r = await sendMail({ to: user.email, subject, text, html, replyTo: cfg.replyTo || undefined, fromName: cfg.fromName || undefined })
+    provider = r.mode || provider
     status = r.delivered ? 'sent' : r.mode === 'console' ? 'logged' : 'skipped'
   } catch (err) {
-    status = 'failed'; error = String(err.message).slice(0, 300)
+    status = 'failed'; error = String(err.friendly || err.message).slice(0, 300)
     console.error('Client email failed:', err.message)
   }
-  await pool.query(
-    'INSERT INTO sent_emails (user_id, kind, subject, status, error, sent_by, transaction_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [user.id, kind, subject, status, error, sentBy, transactionId]
+  const { rows } = await pool.query(
+    `INSERT INTO sent_emails (user_id, kind, subject, status, error, sent_by, transaction_id, to_email, body_text, provider, support_case_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [user.id, kind, subject, status, error, sentBy, transactionId, user.email, String(text || '').slice(0, 20000), provider, supportCaseId]
   )
-  return { status, error }
+  return { status, error, id: rows[0].id }
+}
+
+// The welcome email, sent once when someone signs up (if the admin has not switched it off).
+// Never throws and never blocks the sign-up: a broken mail provider must not stop anyone joining.
+export function sendWelcomeEmail(user) {
+  ;(async () => {
+    const cfg = await getEmailConfig()
+    if (!cfg.welcomeEnabled) return
+    const mail = await buildTemplateEmail('welcome', user)
+    await sendClientEmail({ user, kind: 'auto_welcome', ...mail })
+  })().catch((err) => console.error('Welcome email failed:', err.message))
 }
 
 // Automatic emails about deposits and withdrawals. Does nothing unless the

@@ -9,6 +9,7 @@ import { getTier } from '../config/tiers.js'
 import {
   getPlatformTotals, getActiveSessionsOverview, getSessionsByTier, getPlatformAssetAllocation
 } from '../utils/adminAnalytics.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -103,7 +104,7 @@ export default function AdminAnalyticsView() {
             {activeSessions.map(({ session, owner }) => {
               const scenario = sessionScenarios[session.id]
               return (
-                <Link key={session.id} to={`/admin/users/${session.userId}`} className="rf-item ad-link sc-row">
+                <Link key={session.id} to={clientPath(session.userId, { tab: 'trading' })} className="rf-item ad-link sc-row">
                   <span className="rf-av">{(owner?.name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>
                   <span className="rf-who">
                     <strong>{owner?.name || `User #${session.userId}`}</strong>

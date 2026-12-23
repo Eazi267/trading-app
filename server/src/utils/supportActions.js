@@ -11,6 +11,7 @@ import { sendVerificationCode } from './accountEmails.js'
 // functions, so there is one way to approve a deposit and one way to review an ID, not two copies that could drift.
 import { approveTransaction, rejectTransaction } from '../routes/transactions.js'
 import { reviewVerification } from '../routes/kyc.js'
+import { encodeId } from './publicIds.js'
 
 // Stage 42 — support actions. A permitted admin REQUESTS a change for a client to solve a support case; nothing happens
 // until a Super Admin approves it (a Super Admin's own request needs a second, deliberate confirmation: they approve it
@@ -110,7 +111,7 @@ export function checkRequest(body) {
 // ---------- the support case a request is about ----------
 
 // How a case is named on a request: its public reference (XM-T-K7R4-M2QX-9).
-export const caseLabel = (c) => c.ref || `Case #${c.id}`
+export const caseLabel = (c) => c.ref || `Case ${encodeId(c.id)}`
 
 // Loads the picked case and checks it really belongs to this client. Returns { case } or { error }.
 export async function checkCase(supportCaseId, userId, db = pool) {
@@ -189,7 +190,7 @@ export async function checkTarget(kind, userId, params, db = pool) {
     }
     const what = String(tx.type).replace(/_/g, ' ')
     const verb = kind === 'release_certification' ? 'Release' : kind === 'complete_transaction' ? 'Complete' : 'Cancel'
-    return { summary: `${verb} ${what} ${tx.ref || '#' + tx.id} (${usd(tx.amount)})` }
+    return { summary: `${verb} ${what} ${tx.ref || encodeId(tx.id)} (${usd(tx.amount)})` }
   }
 
   if (kind === 'close_session') {
@@ -197,7 +198,7 @@ export async function checkTarget(kind, userId, params, db = pool) {
     const s = rows[0]
     if (!s || s.user_id !== userId) return { error: 'That session does not belong to this client.' }
     if (!['active', 'awaiting_start'].includes(s.status)) return { error: 'That session is already finished.' }
-    return { summary: s.status === 'active' ? `Force-close session #${s.id} (${usd(s.amount)})` : `Cancel unstarted session #${s.id} (${usd(s.amount)})` }
+    return { summary: s.status === 'active' ? `Force-close session ${encodeId(s.id)} (${usd(s.amount)})` : `Cancel unstarted session ${encodeId(s.id)} (${usd(s.amount)})` }
   }
 
   if (kind === 'release_bonus_lock') {
@@ -213,7 +214,7 @@ export async function checkTarget(kind, userId, params, db = pool) {
     const fee = rows[0]
     if (!fee || fee.user_id !== userId) return { error: 'That fee does not belong to this client.' }
     if (fee.fee_status !== 'outstanding' || feeOwedAmount(fee) <= 0) return { error: 'That fee is not outstanding.' }
-    return { summary: `Waive fee ${fee.ref || '#' + fee.id} (${usd(feeOwedAmount(fee))} owed)` }
+    return { summary: `Waive fee ${fee.ref || encodeId(fee.id)} (${usd(feeOwedAmount(fee))} owed)` }
   }
 
   if (kind === 'finish_verification') {

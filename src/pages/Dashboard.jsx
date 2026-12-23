@@ -1,6 +1,6 @@
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import AdminDashboardView from './AdminDashboardView.jsx'
+import AdminDashboardView from './admin/overview/AdminDashboardView.jsx'
 import ClientDashboard from './ClientDashboard.jsx'
 
 // Admins keep their own dashboard; clients get the redesigned one.

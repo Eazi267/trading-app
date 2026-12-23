@@ -44,7 +44,7 @@ function describe(row) {
     text += ` (${String(row.method).toUpperCase()}${row.chain ? ' · ' + row.chain : ''})`
   }
   if (row.type === 'reversal') {
-    text = `Reversal of ${String(row.details?.originalType || 'transaction').replace(/_/g, ' ')} #${row.details?.reversesTransactionId ?? '?'}`
+    text = `Reversal of ${String(row.details?.originalType || 'transaction').replace(/_/g, ' ')}${row.reversed_ref ? ' ' + row.reversed_ref : ''}`
   }
   // Stage 42: an adjustment made by support says whether it added or removed money, and the note written for the client.
   if (row.type === 'adjustment') {
@@ -54,9 +54,6 @@ function describe(row) {
   if ((row.type === 'signup_bonus' || row.type === 'event_bonus') && row.details?.depositAmount != null) {
     const what = row.type === 'event_bonus' ? (row.details.eventName || 'Event bonus') : 'First-deposit bonus'
     text = `${what}: ${Number(row.details.percent)}% of $${Number(row.details.depositAmount).toFixed(2)} deposit`
-  }
-  if ((row.type === 'session_settlement' || row.type === 'capped_profit_release') && row.linked_session_id) {
-    text += ` — session #${row.linked_session_id}`
   }
   return text
 }
@@ -70,6 +67,7 @@ router.get('/', requireAuth, async (req, res) => {
   if ((endExclusive - start) / 86400000 > MAX_RANGE_DAYS) return res.status(400).json({ error: 'Choose a range of two years or less.' })
 
   let userId = req.user.id
+  // (Stage 48: ?userId= arrives as a scrambled token and is turned back into the number before it gets here.)
   if (req.query.userId && Number(req.query.userId) !== req.user.id) {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized.' })
     userId = parseInt(req.query.userId, 10)
@@ -88,7 +86,9 @@ router.get('/', requireAuth, async (req, res) => {
     [userId, BALANCE_TYPES, start]
   )
   const { rows } = await pool.query(
-    `SELECT id, type, amount, method, chain, linked_session_id, details, ${when} AS at
+    `SELECT id, type, amount, method, chain, linked_session_id, details, ${when} AS at,
+            CASE WHEN details->>'reversesTransactionId' ~ '^[0-9]+$'
+                 THEN (SELECT r.ref FROM transactions r WHERE r.id = (details->>'reversesTransactionId')::int) END AS reversed_ref
        FROM transactions
       WHERE user_id = $1 AND status = 'approved' AND type = ANY($2) AND ${when} >= $3 AND ${when} < $4
       ORDER BY ${when} ASC, id ASC`,

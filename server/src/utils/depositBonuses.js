@@ -2,6 +2,7 @@ import { pool } from '../db.js'
 import { logAudit } from './auditLog.js'
 import { notify } from './notifications.js'
 import { MAX_SIGNUP_BONUS } from './signupBonus.js'
+import { encodeId } from './publicIds.js'
 
 // Deposit bonuses (Stage 41). Two kinds, both paid as ordinary approved transactions so a balance is always
 // calculated from records and never stored:
@@ -463,9 +464,9 @@ export async function reverseLinkedBonuses(db, deposit, admin, reason) {
        VALUES ($1, 'reversal', $2, 'approved', $3, $4, now(), $5) ON CONFLICT DO NOTHING RETURNING *`,
       [
         bonus.user_id, bonus.amount,
-        `Reversal of ${bonus.type.replace('_', ' ')} #${bonus.id} — deposit #${deposit.id} was reversed`,
+        `Reversal of ${bonus.type.replace('_', ' ')} ${bonus.ref || encodeId(bonus.id)} — deposit ${deposit.ref || encodeId(deposit.id)} was reversed`,
         admin.id,
-        JSON.stringify({ reversesTransactionId: bonus.id, originalType: bonus.type, direction: 'debit', reason: `Bonus paid on reversed deposit #${deposit.id}: ${reason}`, linkedDepositId: deposit.id })
+        JSON.stringify({ reversesTransactionId: bonus.id, originalType: bonus.type, direction: 'debit', reason: `Bonus paid on reversed deposit ${deposit.ref || encodeId(deposit.id)}: ${reason}`, linkedDepositId: deposit.id })
       ]
     )
     if (rows[0]) made.push({ bonus, reversal: rows[0] })

@@ -11,6 +11,8 @@ import { getAvailableBalance, getWithdrawableBalance } from '../utils/balance.js
 import { listOffers, snapshotOffers, grantDepositBonus, linkedBonuses, reverseLinkedBonuses } from '../utils/depositBonuses.js'
 import { loadRuleSettings, checkTransactionRequest } from '../utils/transactionRules.js'
 import { requireOtp } from '../middleware/otp.js'
+import { idempotent } from '../middleware/idempotency.js'
+import { encodeId } from '../utils/publicIds.js'
 
 const router = Router()
 
@@ -38,8 +40,45 @@ const ALLOWED_TYPES = ['deposit', 'withdrawal']
 // Maps a DB row (snake_case) to the shape TransactionDetailModal.jsx
 // etc. already expect — same camelCase-mapping pattern as
 // routes/auth.js's publicUser().
-function publicTx(row) {
+// `admin` = the viewer is an admin. A client sees THAT a request was reopened and when, but never the reviewer's name or
+// the internal reason, which belong to the audit trail.
+// Stage 62: where a deposit / withdrawal / fee payment stands, in the words clients and admins both use.
+//   awaiting_proof -> processing -> successful   (or declined)
+// It is DERIVED from records that already exist, so no new status value exists that the balance maths could trip over:
+// balances still come only from APPROVED rows, and a request in "processing" is still `pending` in the database.
+//   deposit / fee payment: processing as soon as the client has submitted proof (client_confirmed).
+//   withdrawal: processing once an admin has marked it as sent (details.sent), i.e. the payout proof is in.
+export const LIFECYCLE_TYPES = ['deposit', 'withdrawal', 'fee_payment']
+export function txStage(row) {
+  if (!LIFECYCLE_TYPES.includes(row.type)) return null
+  if (row.status === 'approved') return 'successful'
+  if (row.status === 'rejected') return 'declined'
+  if (row.type === 'withdrawal') return row.details?.sent ? 'processing' : 'awaiting_proof'
+  return row.client_confirmed ? 'processing' : 'awaiting_proof'
+}
+
+// The details blob as a viewer may see it. Names and ids of the admins who acted belong to the audit trail, so a
+// client gets only the facts (what, when).
+function viewDetails(row, admin) {
+  const d = row.details
+  if (!d || admin) return d
+  const out = { ...d }
+  if (Array.isArray(d.reopens)) out.reopens = d.reopens.map((x) => ({ at: x.at }))
+  if (d.sent) out.sent = { at: d.sent.at, reference: d.sent.reference || null, note: d.sent.note || null }
+  if (d.progress) out.progress = { label: d.progress.label, current: d.progress.current ?? null, total: d.progress.total ?? null, updatedAt: d.progress.updatedAt }
+  if (Array.isArray(d.progressLog)) out.progressLog = d.progressLog.map((x) => ({ at: x.at, label: x.label, current: x.current ?? null, total: x.total ?? null }))
+  delete out.sentHistory
+  return out
+}
+
+function publicTx(row, admin = false) {
+  const details = viewDetails(row, admin)
   return {
+    // Stage 62: the lifecycle line + the admin's custom status message (e.g. "Awaiting blockchain confirmation 2/16")
+    stage: txStage(row),
+    progress: row.details?.progress ? { label: row.details.progress.label, current: row.details.progress.current ?? null, total: row.details.progress.total ?? null, updatedAt: row.details.progress.updatedAt } : null,
+    sentAt: row.details?.sent?.at || null,
+    sentReference: row.details?.sent?.reference || null,
     id: row.id,
     ref: row.ref || null, // e.g. PM-D-261101-00040
     userId: row.user_id,
@@ -76,7 +115,10 @@ function publicTx(row) {
     feeAllocations: row.fee_allocations,
     spilloverAmount: row.spillover_amount != null ? Number(row.spillover_amount) : undefined,
     // referral_bonus-specific (Batch 8)
-    details: row.details,
+    details,
+    // Stage 55: typed in by a Super Admin in assist mode (with the client's support key). Shown wherever the transaction is listed.
+    recordedBySupport: !!row.recorded_by_admin_id,
+    recordedByAdminName: row.recorded_by_admin_id ? (row.details?.recordedByAdminName || 'Support') : undefined,
     date: row.created_at,
 
     // ---- Compatibility aliases for the frontend's original field
@@ -107,7 +149,7 @@ function publicTx(row) {
 // same "balances calculated from transaction records, never
 // hand-edited" guarantee the frontend enforces, now enforced
 // server-side where a client genuinely can't bypass it by editing JS.
-router.post('/', requireAuth, requireOtp((req) => (req.body?.type === 'withdrawal' ? 'withdrawal' : req.body?.type === 'deposit' ? 'deposit' : null)), async (req, res) => {
+router.post('/', requireAuth, idempotent(), requireOtp((req) => (req.body?.type === 'withdrawal' ? 'withdrawal' : req.body?.type === 'deposit' ? 'deposit' : null)), async (req, res) => {
   const { type, amount, method, chain, note } = req.body || {}
   if (!ALLOWED_TYPES.includes(type)) return res.status(400).json({ error: 'Invalid transaction type.' })
   const numAmount = Number(amount)
@@ -141,12 +183,37 @@ router.post('/', requireAuth, requireOtp((req) => (req.body?.type === 'withdrawa
     // Deposit bonuses (Stage 41): the offer the client is eligible for RIGHT NOW is written onto the deposit, so
     // approval pays exactly what was offered, even if the rules change in between. Withdrawals carry nothing.
     const offers = type === 'deposit' ? snapshotOffers(await listOffers(db, req.user, numAmount, { lock: true })) : []
+    // Assist mode (Stage 55): a Super Admin typing this in for the client. Remember who, so a DIFFERENT admin has to
+    // approve it, and so the approver can see it was not the client's own request.
+    const assistAdmin = req.viewAs?.mode === 'assist' ? req.viewAs.admin : null
+    const detailsJson = { ...(offers.length ? { bonusOffers: offers } : {}), ...(assistAdmin ? { recordedByAdminName: assistAdmin.name } : {}) }
     const { rows } = await db.query(
-      `INSERT INTO transactions (user_id, type, amount, method, chain, note, details)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [req.user.id, type, numAmount.toFixed(2), checked.method, checked.chain, cleanNote, JSON.stringify(offers.length ? { bonusOffers: offers } : {})]
+      `INSERT INTO transactions (user_id, type, amount, method, chain, note, details, recorded_by_admin_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [req.user.id, type, numAmount.toFixed(2), checked.method, checked.chain, cleanNote, JSON.stringify(detailsJson), assistAdmin?.id ?? null]
     )
     await db.query('COMMIT')
+    if (assistAdmin) {
+      // Credited to the admin (utils/auditLog.js swaps the actor in assist mode) and says it was for the client.
+      await logAudit({
+        action: type === 'deposit' ? 'deposit_recorded_by_support' : 'withdrawal_requested_by_support',
+        actor: req.user,
+        targetUserId: req.user.id,
+        targetUserName: req.user.name,
+        details: { transactionId: rows[0].id, amount: numAmount, method: checked.method, chain: checked.chain, note: cleanNote }
+      })
+    }
+    if (!assistAdmin) {
+      // Stage 60: the client's own request is recorded in the audit log too (assist visits already log theirs above).
+      // The withdrawal address is deliberately not copied here; it lives on the transaction itself.
+      await logAudit({
+        action: type === 'deposit' ? 'deposit_requested' : 'withdrawal_requested',
+        actor: req.user,
+        targetUserId: req.user.id,
+        targetUserName: req.user.name,
+        details: { transactionId: rows[0].id, ref: rows[0].ref || null, amount: numAmount, method: checked.method, chain: checked.chain }
+      })
+    }
     res.status(201).json({ transaction: publicTx(rows[0]) })
     autoTransactionEmail(rows[0], 'received')
     notifyAdmins('finance', 'admin_request', `New ${type} request`, `${req.user.name} requested a ${type} of $${numAmount.toFixed(2)}.`, { transactionId: rows[0].id, userId: req.user.id })
@@ -163,7 +230,7 @@ router.get('/mine', requireAuth, async (req, res) => {
     `${TX_SELECT} WHERE t.user_id = $1 ORDER BY t.created_at DESC`,
     [req.user.id]
   )
-  res.json({ transactions: rows.map(publicTx) })
+  res.json({ transactions: rows.map((r) => publicTx(r)) })
 })
 
 // Admin, everyone's transactions (or one client's with ?userId=) —
@@ -180,20 +247,24 @@ router.get('/', requireAuth, async (req, res) => {
   const { rows } = userId
     ? await pool.query(`${TX_SELECT} WHERE t.user_id = $1 ORDER BY t.created_at DESC`, [userId])
     : await pool.query(`${TX_SELECT} ORDER BY t.created_at DESC`)
-  res.json({ transactions: rows.map(publicTx) })
+  res.json({ transactions: rows.map((r) => publicTx(r, true)) })
 })
 
 // Client self-report: "I've sent this, here's my proof" — see
 // sql/002_transactions.sql's comment on why status never changes here.
-router.post('/:id/proof', requireAuth, async (req, res) => {
-  const { screenshots } = req.body || {}
-  if (!Array.isArray(screenshots) || screenshots.length === 0) {
-    return res.status(400).json({ error: 'Add at least one screenshot.' })
+router.post('/:id/proof', requireAuth, idempotent(), async (req, res) => {
+  // Stage 60: proof is a screenshot, a transaction ID (the hash or bank reference), or both. At least one is needed.
+  const shots = req.body?.screenshots == null ? [] : req.body.screenshots
+  const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim().slice(0, 500) : ''
+  if (!Array.isArray(shots)) return res.status(400).json({ error: 'Attach up to 10 image files (JPG or PNG), each under about 2 MB.' })
+  if (shots.length === 0 && !reference) {
+    return res.status(400).json({ error: 'Add a screenshot or the transaction ID.' })
   }
   // Stored as-is, so cap the count and size and accept only real image data (no scripts, no links).
-  if (screenshots.length > 10 || screenshots.some((shot) => typeof shot !== 'string' || shot.length > 3_000_000 || !/^data:image\/(png|jpe?g|webp|gif|heic|heif);base64,[A-Za-z0-9+/=]+$/.test(shot))) {
+  if (shots.length > 10 || shots.some((shot) => typeof shot !== 'string' || shot.length > 3_000_000 || !/^data:image\/(png|jpe?g|webp|gif|heic|heif);base64,[A-Za-z0-9+/=]+$/.test(shot))) {
     return res.status(400).json({ error: 'Attach up to 10 image files (JPG or PNG), each under about 2 MB.' })
   }
+  const screenshots = shots
 
   const { rows } = await pool.query('SELECT * FROM transactions WHERE id = $1', [req.params.id])
   const tx = rows[0]
@@ -204,17 +275,20 @@ router.post('/:id/proof', requireAuth, async (req, res) => {
 
   const { rows: updated } = await pool.query(
     `UPDATE transactions
-     SET client_confirmed = true, client_proof_evidence = $1, client_confirmed_at = now()
-     WHERE id = $2 RETURNING *`,
-    [JSON.stringify(screenshots), tx.id]
+     SET client_confirmed = true, client_proof_evidence = $1, client_confirmed_at = now(), note = COALESCE($3, note)
+     WHERE id = $2 AND status = 'pending' RETURNING *`,
+    [JSON.stringify(screenshots), tx.id, reference || null]
   )
+  if (updated.length === 0) return res.status(400).json({ error: 'This request has already been reviewed.' })
   await logAudit({
     action: 'deposit_proof_submitted',
     actor: req.user,
     targetUserId: req.user.id,
     targetUserName: req.user.name,
-    details: { transactionId: tx.id, type: tx.type, screenshotCount: screenshots.length }
+    details: { transactionId: tx.id, type: tx.type, screenshotCount: screenshots.length, referenceAdded: !!reference }
   })
+  // Stage 60: the finance team hears that this request is now ready to review.
+  notifyAdmins('finance', 'admin_request', 'Proof added', `${req.user.name} added proof for a ${tx.type === 'fee_payment' ? 'fee payment' : 'deposit'} of $${Number(tx.amount).toFixed(2)}.`, { transactionId: tx.id, userId: req.user.id })
   res.json({ transaction: publicTx(updated[0]) })
 })
 
@@ -223,9 +297,10 @@ router.post('/:id/proof', requireAuth, async (req, res) => {
 router.get('/:id/evidence', requireAuth, async (req, res) => {
   const { rows } = await pool.query('SELECT user_id, client_proof_evidence, correction_evidence FROM transactions WHERE id = $1', [req.params.id])
   const tx = rows[0]
-  if (!tx) return res.status(404).json({ error: 'Transaction not found.' })
-  if (tx.user_id !== req.user.id && !(req.user.role === 'admin' && hasPermission(req.user, 'finance'))) {
-    return res.status(403).json({ error: 'Not authorized.' })
+  // Someone else's transaction answers exactly like one that does not exist (Stage 48):
+  // a client can never learn whether an id they were not given is real.
+  if (!tx || (tx.user_id !== req.user.id && !(req.user.role === 'admin' && hasPermission(req.user, 'finance')))) {
+    return res.status(404).json({ error: 'Transaction not found.' })
   }
   res.set('Cache-Control', 'private, max-age=300')
   res.json({ proof: tx.client_proof_evidence || [], correction: tx.correction_evidence || [] })
@@ -237,7 +312,19 @@ router.get('/pending', requireAuth, requirePermission('finance'), async (req, re
   const { rows } = await pool.query(
     `${TX_SELECT} WHERE t.status = 'pending' ORDER BY t.created_at ASC`
   )
-  res.json({ transactions: rows.map((r) => ({ ...publicTx(r), userUid: r.user_uid })) })
+  res.json({ transactions: rows.map((r) => ({ ...publicTx(r, true), userUid: r.user_uid })) })
+})
+
+// Stage 61: for each pending withdrawal, what that client can actually withdraw right now (the balance can change between
+// the request and the review). Small on purpose (no screenshots), so the review queue can ask for it on every refresh.
+router.get('/pending-context', requireAuth, requirePermission('finance'), async (req, res) => {
+  const { rows } = await pool.query("SELECT id, user_id FROM transactions WHERE status = 'pending' AND type = 'withdrawal' ORDER BY created_at ASC LIMIT 200")
+  const items = []
+  for (const r of rows) {
+    const w = await getWithdrawableBalance(r.user_id)
+    items.push({ id: r.id, clientWithdrawable: Math.max(0, Number(Number(w.withdrawable).toFixed(2))), clientLocked: Number(Number(w.locked || 0).toFixed(2)) })
+  }
+  res.json({ items })
 })
 
 // The whole of "approve a pending transaction", shared by the route below and by Stage 42's support actions
@@ -249,6 +336,29 @@ export async function approveTransaction(txId, actor, via = null) {
   const tx = rows[0]
   if (!tx) return { status: 404, error: 'Transaction not found.' }
   if (tx.status !== 'pending') return { status: 400, error: 'This request has already been reviewed.' }
+
+  // Two people for anything typed in for a client (Stage 55): the admin who recorded a request in assist mode cannot
+  // also approve it. (A one-person business can switch this off with ASSIST_ALLOW_SELF_APPROVAL=1; see the README.)
+  if (tx.recorded_by_admin_id && tx.recorded_by_admin_id === actor.id && process.env.ASSIST_ALLOW_SELF_APPROVAL !== '1') {
+    return { status: 403, error: 'You recorded this request for the client, so a different admin must approve it. Ask another Finance admin.' }
+  }
+
+  // Stage 61: the extra profit above a tier's payout limit is only released once the release fee tied to that session
+  // has been paid (the screens already refused this; now the server does too, so a direct call cannot skip it). A
+  // support action (`via`) is a separate, two-person, audited override and is not blocked here.
+  if (tx.type === 'capped_profit_release' && !via) {
+    const { rows: paid } = await pool.query(
+      `SELECT 1 FROM transactions WHERE type = 'fee' AND linked_session_id = $1 AND fee_status = 'paid' LIMIT 1`, [tx.linked_session_id])
+    if (!tx.linked_session_id || paid.length === 0) {
+      return { status: 400, error: 'The release fee for this session has not been paid yet. Charge it (or wait for the client to pay it) before releasing the extra profit.' }
+    }
+  }
+
+  // Stage 62: a withdrawal is only confirmed AFTER it was marked as sent (the payout proof / reference is in and the
+  // client has been told it is processing). The support-action path (`via`) is its own two-person, audited route.
+  if (tx.type === 'withdrawal' && !via && !tx.details?.sent) {
+    return { status: 400, error: 'Mark this withdrawal as sent first (add the payout reference), then confirm it once it has gone through.' }
+  }
 
   // A withdrawal was checked when it was requested, but the balance can
   // change before an admin reviews it (e.g. the client started a session).
@@ -372,7 +482,7 @@ export async function approveTransaction(txId, actor, via = null) {
 router.post('/:id/approve', requireAuth, requirePermission('finance'), async (req, res) => {
   const result = await approveTransaction(req.params.id, req.user)
   if (result.error) return res.status(result.status).json({ error: result.error })
-  res.json({ transaction: publicTx(result.transaction) })
+  res.json({ transaction: publicTx(result.transaction, true) })
 })
 
 export async function rejectTransaction(txId, actor, reason = null, via = null) {
@@ -380,6 +490,11 @@ export async function rejectTransaction(txId, actor, reason = null, via = null) 
   const tx = rows[0]
   if (!tx) return { status: 404, error: 'Transaction not found.' }
   if (tx.status !== 'pending') return { status: 400, error: 'This request has already been reviewed.' }
+  // Stage 62: a payout that was marked as sent cannot be declined by a slip of the finger. If it was NOT really sent,
+  // take the "sent" mark back first (that asks for a reason and tells the client), then decline.
+  if (tx.type === 'withdrawal' && tx.details?.sent && !via && actor?.id) {
+    return { status: 400, error: 'This withdrawal is marked as sent. If it was not really sent, take the "sent" mark back first, then decline it.' }
+  }
 
   const { rows: updated } = await pool.query(
     `UPDATE transactions SET status = 'rejected', reviewed_by = $1, reviewed_at = now()
@@ -401,7 +516,247 @@ export async function rejectTransaction(txId, actor, reason = null, via = null) 
 router.post('/:id/reject', requireAuth, requirePermission('finance'), async (req, res) => {
   const result = await rejectTransaction(req.params.id, req.user, req.body?.reason)
   if (result.error) return res.status(result.status).json({ error: result.error })
-  res.json({ transaction: publicTx(result.transaction) })
+  res.json({ transaction: publicTx(result.transaction, true) })
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stage 62: the formal flow. awaiting proof -> processing -> successful.
+//   * Deposit / fee payment: "processing" starts when the CLIENT submits proof (already recorded: client_confirmed).
+//   * Withdrawal: "processing" starts when an ADMIN marks it as sent (with the payout reference). Mark-as-sent does not
+//     move money; the balance only changes when an admin confirms it (approve), which needs the sent mark first.
+//   * Status message: while a request is pending the admin can post a formal line the client sees on that transaction,
+//     for example "Awaiting blockchain confirmation 2/16". It is free text with an optional counter, kept as a short log.
+// Nothing here is a new database status, so balances still come only from approved rows.
+// ---------------------------------------------------------------------------------------------------------------------
+const TX_LABEL = { deposit: 'deposit', withdrawal: 'withdrawal', fee_payment: 'fee payment' }
+
+router.post('/:id/progress', requireAuth, requirePermission('finance'), async (req, res) => {
+  const { clear } = req.body || {}
+  const label = typeof req.body?.label === 'string' ? req.body.label.trim() : ''
+  const hasCounter = req.body?.current != null || req.body?.total != null
+  const current = req.body?.current != null ? Number(req.body.current) : null
+  const total = req.body?.total != null ? Number(req.body.total) : null
+  if (!clear) {
+    if (label.length < 3 || label.length > 120) return res.status(400).json({ error: 'Write the status message (3–120 characters).' })
+    if (hasCounter) {
+      if (!Number.isInteger(current) || !Number.isInteger(total) || total < 1 || total > 1000 || current < 0 || current > total) {
+        return res.status(400).json({ error: 'The counter needs two whole numbers, for example 2 of 16 (the first cannot be more than the second).' })
+      }
+    }
+  }
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    const { rows: first } = await db.query('SELECT user_id FROM transactions WHERE id = $1', [req.params.id])
+    if (!first[0]) { await db.query('ROLLBACK'); return res.status(404).json({ error: 'Transaction not found.' }) }
+    await db.query('SELECT pg_advisory_xact_lock($1)', [first[0].user_id])
+    const { rows } = await db.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [req.params.id])
+    const tx = rows[0]
+    if (!LIFECYCLE_TYPES.includes(tx.type)) { await db.query('ROLLBACK'); return res.status(400).json({ error: 'Status messages are for deposits, withdrawals and fee payments.' }) }
+    if (tx.status !== 'pending') { await db.query('ROLLBACK'); return res.status(400).json({ error: 'This request has already been decided, so its status message can no longer change.' }) }
+    const details = { ...(tx.details || {}) }
+    const log = Array.isArray(details.progressLog) ? details.progressLog : []
+    const now = new Date().toISOString()
+    if (clear) {
+      if (!details.progress) { await db.query('ROLLBACK'); return res.status(400).json({ error: 'There is no status message to remove.' }) }
+      delete details.progress
+      log.push({ at: now, cleared: true, byName: req.user.name || null })
+    } else {
+      details.progress = { label, current: hasCounter ? current : null, total: hasCounter ? total : null, updatedAt: now, updatedById: req.user.id, updatedByName: req.user.name || null }
+      log.push({ at: now, label, current: hasCounter ? current : null, total: hasCounter ? total : null, byName: req.user.name || null })
+    }
+    details.progressLog = log.filter((x) => !x.cleared).slice(-30)
+    const { rows: updated } = await db.query('UPDATE transactions SET details = $2::jsonb WHERE id = $1 RETURNING *', [tx.id, JSON.stringify(details)])
+    await db.query('COMMIT')
+
+    const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
+    await logAudit({
+      action: `${tx.type}_progress_${clear ? 'cleared' : 'updated'}`,
+      actor: req.user,
+      targetUserId: tx.user_id,
+      targetUserName: targetUser[0]?.name,
+      details: { transactionId: tx.id, amount: Number(tx.amount), ...(clear ? {} : { label, current: hasCounter ? current : null, total: hasCounter ? total : null }) }
+    })
+    if (!clear && req.body?.notifyClient === true) {
+      const counter = hasCounter ? ` (${current}/${total})` : ''
+      await notify(tx.user_id, 'transaction_progress', `Update on your ${TX_LABEL[tx.type]}`, `${label}${counter}`, { transactionId: tx.id })
+    }
+    res.json({ transaction: publicTx(updated[0], true) })
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    db.release()
+  }
+})
+
+// A withdrawal has been sent out: the payout proof (the network reference / transaction hash, and an optional note) is
+// recorded and the request moves from "awaiting payout" to "processing". The client is told. No money moves here.
+router.post('/:id/mark-sent', requireAuth, requirePermission('finance'), async (req, res) => {
+  const undo = req.body?.undo === true
+  const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : ''
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : ''
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : ''
+  if (!undo) {
+    if (reference.length > 200) return res.status(400).json({ error: 'The payout reference is too long (200 characters at most).' })
+    if (note.length > 300) return res.status(400).json({ error: 'The note is too long (300 characters at most).' })
+  } else if (reason.length < 5 || reason.length > 300) {
+    return res.status(400).json({ error: 'Give a reason (5–300 characters) for taking the "sent" mark back.' })
+  }
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    const { rows: first } = await db.query('SELECT user_id FROM transactions WHERE id = $1', [req.params.id])
+    if (!first[0]) { await db.query('ROLLBACK'); return res.status(404).json({ error: 'Transaction not found.' }) }
+    await db.query('SELECT pg_advisory_xact_lock($1)', [first[0].user_id])
+    const { rows } = await db.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [req.params.id])
+    const tx = rows[0]
+    if (tx.type !== 'withdrawal') { await db.query('ROLLBACK'); return res.status(400).json({ error: 'Only a withdrawal is marked as sent.' }) }
+    if (tx.status !== 'pending') { await db.query('ROLLBACK'); return res.status(400).json({ error: 'This withdrawal has already been decided.' }) }
+    const details = { ...(tx.details || {}) }
+    const now = new Date().toISOString()
+    if (undo) {
+      if (!details.sent) { await db.query('ROLLBACK'); return res.status(400).json({ error: 'This withdrawal is not marked as sent.' }) }
+      details.sentHistory = [...(Array.isArray(details.sentHistory) ? details.sentHistory : []), { ...details.sent, undoneAt: now, undoneByName: req.user.name || null, undoReason: reason }].slice(-10)
+      delete details.sent
+    } else {
+      if (details.sent) { await db.query('ROLLBACK'); return res.status(400).json({ error: 'This withdrawal is already marked as sent.' }) }
+      // The balance can change before an admin sends the money (e.g. the client started a session): check BEFORE the
+      // money goes out, not after, otherwise the confirmation would fail on money that has already left.
+      const { withdrawable, locked } = await getWithdrawableBalance(tx.user_id)
+      if (Number(tx.amount) > withdrawable + 1e-9) {
+        await db.query('ROLLBACK')
+        const lockNote = locked > 0 ? ` ($${locked.toFixed(2)} of their bonus is still locked)` : ''
+        return res.status(400).json({ error: `This client's withdrawable balance is now $${Math.max(0, withdrawable).toFixed(2)}${lockNote}, less than this $${Number(tx.amount).toFixed(2)} withdrawal. Do not send it. Decline it, or ask the client to resubmit.` })
+      }
+      details.sent = { at: now, byId: req.user.id, byName: req.user.name || null, reference: reference || null, note: note || null }
+    }
+    const { rows: updated } = await db.query('UPDATE transactions SET details = $2::jsonb WHERE id = $1 RETURNING *', [tx.id, JSON.stringify(details)])
+    await db.query('COMMIT')
+
+    const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
+    await logAudit({
+      action: undo ? 'withdrawal_sent_undone' : 'withdrawal_marked_sent',
+      actor: req.user,
+      targetUserId: tx.user_id,
+      targetUserName: targetUser[0]?.name,
+      details: { transactionId: tx.id, amount: Number(tx.amount), ...(undo ? { reason } : { reference: reference || null, note: note || null }) }
+    })
+    if (undo) {
+      await notify(tx.user_id, 'transaction_progress', 'Update on your withdrawal', 'Your withdrawal is back to being prepared. We will tell you when it has been sent.', { transactionId: tx.id })
+    } else {
+      await notify(tx.user_id, 'withdrawal_sent', 'Your withdrawal has been sent', `Your withdrawal of $${Number(tx.amount).toFixed(2)} was sent and is now processing. We will confirm once it has completed.${reference ? ` Reference: ${reference}` : ''}`, { transactionId: tx.id, amount: Number(tx.amount) })
+    }
+    res.json({ transaction: publicTx(updated[0], true) })
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    db.release()
+  }
+})
+
+// Stage 61: take a DECLINED request back to "pending" (an admin declined it by mistake and noticed before the client
+// opened a support case). The record is never edited behind anyone's back: it goes rejected -> pending, the reviewer is
+// cleared so a fresh decision is needed, a reason is required, and the reopen is kept both in the audit log and on the
+// request itself (details.reopens), so "who declined it, who reopened it, why" is always visible. Nothing here moves
+// money: balances still come only from APPROVED records, so a reopened request changes nothing until it is approved.
+// Only requests that were declined by a person can come back; anything already approved, reversed or corrected is a
+// different, existing path.
+export const REOPENABLE_TYPES = ['deposit', 'withdrawal', 'fee_payment', 'session_settlement', 'capped_profit_release']
+
+export async function reopenTransaction(txId, actor, reason) {
+  const cleanReason = typeof reason === 'string' ? reason.trim() : ''
+  if (cleanReason.length < 5 || cleanReason.length > 500) {
+    return { status: 400, error: 'Give a reason (5–500 characters) for reopening this request.' }
+  }
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    const { rows: first } = await db.query('SELECT user_id FROM transactions WHERE id = $1', [txId])
+    if (!first[0]) { await db.query('ROLLBACK'); return { status: 404, error: 'Transaction not found.' } }
+    // Same per-client lock the other money routes use, so a reopen can't slip between another request's balance check and its insert.
+    await db.query('SELECT pg_advisory_xact_lock($1)', [first[0].user_id])
+    const { rows } = await db.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [txId])
+    const tx = rows[0]
+    if (!REOPENABLE_TYPES.includes(tx.type)) { await db.query('ROLLBACK'); return { status: 400, error: 'This kind of record cannot be reopened.' } }
+    if (tx.status !== 'rejected') { await db.query('ROLLBACK'); return { status: 400, error: tx.status === 'pending' ? 'This request is already waiting for review.' : 'Only a declined request can be reopened.' } }
+
+    // A request that was declined and then re-sent by the client must not end up approved twice.
+    if (tx.type === 'deposit' || tx.type === 'fee_payment') {
+      const ref = (tx.note || '').trim()
+      if (ref) {
+        const { rows: dupe } = await db.query(
+          "SELECT 1 FROM transactions WHERE user_id = $1 AND type = $2 AND id <> $3 AND status IN ('pending', 'approved') AND lower(btrim(note)) = lower($4) LIMIT 1",
+          [tx.user_id, tx.type, tx.id, ref]
+        )
+        if (dupe.length) { await db.query('ROLLBACK'); return { status: 400, error: 'The client has since sent another request with the same reference that is waiting or already approved, so this one cannot be reopened.' } }
+      }
+    }
+    if ((tx.type === 'session_settlement' || tx.type === 'capped_profit_release') && tx.linked_session_id) {
+      const { rows: dupe } = await db.query(
+        "SELECT 1 FROM transactions WHERE type = $1 AND linked_session_id = $2 AND id <> $3 AND status IN ('pending', 'approved') LIMIT 1",
+        [tx.type, tx.linked_session_id, tx.id]
+      )
+      if (dupe.length) { await db.query('ROLLBACK'); return { status: 400, error: 'This session already has another entry of this kind waiting or approved, so this one cannot be reopened.' } }
+    }
+    if (tx.type === 'withdrawal') {
+      const { withdrawable, locked } = await getWithdrawableBalance(tx.user_id)
+      const { rows: pend } = await db.query("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE user_id = $1 AND type = 'withdrawal' AND status = 'pending' AND id <> $2", [tx.user_id, tx.id])
+      const free = withdrawable - Number(pend[0].total)
+      if (Number(tx.amount) > free + 1e-9) {
+        await db.query('ROLLBACK')
+        const lockNote = locked > 0 ? ` ($${locked.toFixed(2)} of their bonus is still locked)` : ''
+        return { status: 400, error: `This client can only withdraw $${Math.max(0, free).toFixed(2)} right now${lockNote}, less than this $${Number(tx.amount).toFixed(2)} withdrawal, so it cannot be reopened. Ask the client to send a new request.` }
+      }
+    }
+
+    const previous = {
+      declinedAt: tx.reviewed_at,
+      declinedBy: tx.reviewed_by
+    }
+    const history = Array.isArray(tx.details?.reopens) ? tx.details.reopens : []
+    const entry = { at: new Date().toISOString(), byId: actor.id, byName: actor.name || null, reason: cleanReason, declinedAt: previous.declinedAt, declinedById: previous.declinedBy }
+    const { rows: updated } = await db.query(
+      `UPDATE transactions
+          SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+              details = COALESCE(details, '{}'::jsonb) || jsonb_build_object('reopens', $2::jsonb)
+        WHERE id = $1 AND status = 'rejected' RETURNING *`,
+      [tx.id, JSON.stringify([...history, entry].slice(-10))]
+    )
+    if (!updated[0]) { await db.query('ROLLBACK'); return { status: 400, error: 'This request was changed by someone else. Refresh and look again.' } }
+    await db.query('COMMIT')
+
+    const { rows: targetUser } = await pool.query('SELECT name FROM users WHERE id = $1', [tx.user_id])
+    await logAudit({
+      action: `${tx.type}_reopened`,
+      actor,
+      targetUserId: tx.user_id,
+      targetUserName: targetUser[0]?.name,
+      details: { transactionId: tx.id, amount: Number(tx.amount), reason: cleanReason, previousStatus: 'rejected', declinedAt: previous.declinedAt, declinedBy: previous.declinedBy, ...(tx.linked_session_id ? { sessionId: tx.linked_session_id } : {}) }
+    })
+    const label = tx.type === 'session_settlement' ? 'session result' : tx.type === 'capped_profit_release' ? 'held profit release' : tx.type.replace(/_/g, ' ')
+    await notify(
+      tx.user_id,
+      'request_reopened',
+      'Your request is back under review',
+      `Your ${label} of $${Number(tx.amount).toFixed(2)} was declined, and has now been put back in the review queue. You do not need to do anything.`,
+      { transactionId: tx.id, ...(tx.linked_session_id ? { sessionId: tx.linked_session_id } : {}) }
+    )
+    notifyAdmins('finance', 'admin_request', 'Declined request reopened', `${actor.name || 'An admin'} reopened a declined ${label} of $${Number(tx.amount).toFixed(2)} for ${targetUser[0]?.name || 'a client'}.`, { transactionId: tx.id, userId: tx.user_id })
+    return { transaction: updated[0] }
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    db.release()
+  }
+}
+
+router.post('/:id/reopen', requireAuth, requirePermission('finance'), async (req, res) => {
+  const result = await reopenTransaction(req.params.id, req.user, req.body?.reason)
+  if (result.error) return res.status(result.status).json({ error: result.error })
+  res.json({ transaction: publicTx(result.transaction, true) })
 })
 
 // Admin: correct the amount actually received vs what was requested.
@@ -531,7 +886,7 @@ router.post('/:id/reverse', requireAuth, requirePermission('finance'), async (re
       [
         tx.user_id,
         tx.amount,
-        `Reversal of ${tx.type} #${tx.id} — ${reason}`,
+        `Reversal of ${tx.type} ${tx.ref || encodeId(tx.id)} — ${reason}`,
         req.user.id,
         JSON.stringify({ reversesTransactionId: tx.id, originalType: tx.type, direction, reason })
       ]
@@ -587,6 +942,7 @@ const DISPUTE_REASONS = {
   rejected_wrongly: 'It was rejected but should not have been',
   delayed: 'It is taking too long',
   not_mine: 'I do not recognise this transaction',
+  support_not_agreed: 'Support entered this and I did not agree to it',
   other: 'Something else'
 }
 router.post('/:id/dispute', requireAuth, async (req, res) => {
@@ -605,7 +961,7 @@ router.post('/:id/dispute', requireAuth, async (req, res) => {
   )
   if (open[0]) return res.status(409).json({ error: 'You already have an open dispute for this transaction.', caseId: open[0].id })
 
-  const label = tx.ref || `#${tx.id}`
+  const label = tx.ref || encodeId(tx.id)
   const { rows: caseRows } = await pool.query(
     `INSERT INTO support_cases (user_id, subject, category, related_transaction_id)
      VALUES ($1, $2, 'appeal', $3) RETURNING *`,
@@ -624,9 +980,16 @@ router.post('/:id/dispute', requireAuth, async (req, res) => {
     [newCase.id, req.user.id, req.user.name, body]
   )
 
+  // A request that support typed in for the client and that is still waiting for review is cancelled the moment the
+  // client disputes it, so it can never be approved by mistake. (Already-approved ones go to a person: see the case.)
+  let cancelled = false
+  if (tx.recorded_by_admin_id && tx.status === 'pending') {
+    const r = await rejectTransaction(tx.id, { id: null, name: 'Client dispute (automatic)' }, 'Disputed by the client')
+    cancelled = !r.error
+  }
   await logAudit({
     action: 'transaction_disputed', actor: req.user, targetUserId: tx.user_id, targetUserName: req.user.name,
-    details: { transactionId: tx.id, ref: tx.ref, reason, caseId: newCase.id }
+    details: { transactionId: tx.id, ref: tx.ref, reason, caseId: newCase.id, ...(tx.recorded_by_admin_id ? { recordedBySupport: true, cancelledPendingRequest: cancelled } : {}) }
   })
   notifyAdmins('support', 'admin_support', `Dispute from ${req.user.name}`, `${label}: ${DISPUTE_REASONS[reason]}`, { caseId: newCase.id, userId: req.user.id, transactionId: tx.id })
   res.status(201).json({ caseId: newCase.id })
@@ -663,7 +1026,7 @@ router.post('/:id/appeal', requireAuth, async (req, res) => {
   const { rows: caseRows } = await pool.query(
     `INSERT INTO support_cases (user_id, subject, category, related_transaction_id)
      VALUES ($1, $2, 'appeal', $3) RETURNING *`,
-    [req.user.id, `Appeal — Transaction #${tx.id}`, tx.id]
+    [req.user.id, `Appeal — ${tx.ref ? 'Transaction ' + tx.ref : 'Transaction ' + encodeId(tx.id)}`, tx.id]
   )
   const newCase = caseRows[0]
   await pool.query(
@@ -689,3 +1052,5 @@ router.post('/:id/appeal', requireAuth, async (req, res) => {
 })
 
 export default router
+
+export { publicTx }

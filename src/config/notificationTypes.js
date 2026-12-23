@@ -1,7 +1,8 @@
 import {
   Zap, TrendingUp, TrendingDown, Trophy, ArrowDownCircle, ArrowUpCircle,
-  Wallet, Award, Layers, Bell, Hourglass, Gift, Receipt, MessageSquare, Megaphone, LifeBuoy, ClipboardCheck, ShieldCheck, UserPlus, Wrench, Unlock, Ban
+  Wallet, Award, Layers, Bell, Hourglass, Gift, Receipt, MessageSquare, Megaphone, LifeBuoy, ClipboardCheck, ShieldCheck, UserPlus, Wrench, Unlock, Ban, KeyRound, RotateCcw, Activity, Send
 } from 'lucide-react'
+import { clientPath, casePath, fixesPath } from '../utils/adminLinks.js'
 
 // One source of truth for how each notification type looks — icon
 // and color class. Both the toast popups and the persisted
@@ -36,8 +37,18 @@ export const NOTIFICATION_META = {
   adjustment: { icon: Wrench, colorVar: 'var(--accent-bright)' },
   bonus_unlocked: { icon: Unlock, colorVar: 'var(--success)' },
   fee_waived: { icon: Receipt, colorVar: 'var(--success)' },
+  // Stage 61: a declined request was put back in the review queue by an admin
+  request_reopened: { icon: RotateCcw, colorVar: 'var(--accent-bright)' },
+  // Stage 62: a deposit, withdrawal or fee payment moved on (status message from the admin, or the payout was sent)
+  transaction_progress: { icon: Activity, colorVar: 'var(--accent-bright)' },
+  withdrawal_sent: { icon: Send, colorVar: 'var(--success)' },
   session_cancelled: { icon: Ban, colorVar: 'var(--text-secondary)' },
-  support_action: { icon: ClipboardCheck, colorVar: 'var(--accent-bright)' }
+  support_action: { icon: ClipboardCheck, colorVar: 'var(--accent-bright)' },
+  // Stage 55: a Super Admin helped with the client's own support key
+  support_access_used: { icon: KeyRound, colorVar: '#fb7185' },
+  support_access_on: { icon: KeyRound, colorVar: '#fb7185' },
+  wallet_bound_by_support: { icon: Wallet, colorVar: '#fb7185' },
+  support_visit_reported: { icon: LifeBuoy, colorVar: 'var(--accent-bright)' }
 }
 
 export function getNotificationMeta(type) {
@@ -51,11 +62,11 @@ export function getNotificationMeta(type) {
 export function notificationTarget(n, isAdmin = false) {
   const m = n.meta || {}
   switch (n.type) {
-    case 'admin_support': return m.caseId ? `/admin/support?case=${m.caseId}` : '/admin/support'
+    case 'admin_support': return m.caseId ? casePath(m.caseId) : '/admin/support'
     case 'support_reply': return m.caseId ? `/support?case=${m.caseId}` : '/support'
     case 'admin_kyc':
     case 'admin_signup':
-    case 'admin_request': return m.userId ? `/admin/users/${m.userId}` : '/admin/users'
+    case 'admin_request': return m.userId ? clientPath(m.userId) : '/admin/users'
     case 'referral_bonus': return '/referral'
     case 'signup_bonus':
     case 'event_bonus':
@@ -63,11 +74,18 @@ export function notificationTarget(n, isAdmin = false) {
     case 'deposit_approved':
     case 'withdrawal_approved':
     case 'balance_update': return m.transactionId ? `/transaction-history?tx=${m.transactionId}` : '/transaction-history'
-    case 'fee_charged':
+    case 'fee_charged': return isAdmin ? null : (m.sessionId ? `/sessions?session=${m.sessionId}` : '/balance?fees=1')
+    case 'transaction_progress':
+    case 'withdrawal_sent': return isAdmin ? null : (m.transactionId ? `/transaction-history?tx=${m.transactionId}` : '/transaction-history')
+    case 'request_reopened': return isAdmin ? null : (m.sessionId ? `/sessions?session=${m.sessionId}` : (m.transactionId ? `/transaction-history?tx=${m.transactionId}` : '/transaction-history'))
     case 'fee_paid':
     case 'fee_waived':
     case 'bonus_unlocked': return '/balance'
-    case 'support_action': return isAdmin ? '/admin/cases' : null
+    case 'support_action': return isAdmin ? fixesPath() : null
+    case 'support_access_on':
+    case 'support_access_used':
+    case 'wallet_bound_by_support': return isAdmin ? null : '/settings#support-access'
+    case 'support_visit_reported': return isAdmin ? null : (m.caseId ? `/support?case=${m.caseId}` : '/support')
     case 'trade_opened':
     case 'trade_closed_profit':
     case 'trade_closed_loss':

@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { getClients, getClientCount, getFlaggedClientCount } from '../config/clients.js'
 import { getClientBalances } from '../utils/adminAnalytics.js'
 import { getTier } from '../config/tiers.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -99,7 +100,7 @@ export default function AdminUsers() {
               const live = activeFor(u.id)
               const mark = u.flaggedForReview ? ' st-flag' : pending > 0 ? ' st-pend' : live ? ' st-live' : ''
               return (
-                <Link key={u.id} to={`/admin/users/${u.id}`} className={'rf-item ad-link cl-row' + (u.flaggedForReview ? ' flagged' : '') + mark}>
+                <Link key={u.id} to={clientPath(u.id)} className={'rf-item ad-link cl-row' + (u.flaggedForReview ? ' flagged' : '') + mark}>
                   <span className="rf-av">{initials(u.name)}</span>
                   <span className="rf-who">
                     <strong>{u.name}{u.flaggedForReview && <Flag size={12} className="cl-flag" />}</strong>

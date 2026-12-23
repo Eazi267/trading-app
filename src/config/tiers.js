@@ -135,3 +135,59 @@ export function clampDuration(tierId, requestedDays) {
   return Math.min(max, Math.max(min, Math.round(requestedDays)))
 }
 
+
+// ---------------------------------------------------------
+// Payout limit (Stage 49) — the same rules as server/src/config/tiers.js, which is the one that actually
+// settles sessions. This copy only ADDS UP what a client or admin is shown (the session form's "Gain ceiling",
+// the tier cards, the preview in Business Settings), so the words and numbers match what the server will do.
+//   multiple  N x the session amount        flat  one fixed amount per session
+//   lowest    whichever of the two is lower  none  no limit
+// "Total" = what comes back from the session: the starting amount plus the profit. The starting amount is
+// never cut and losses are never capped; only a gain above the limit is held for admin review.
+// ---------------------------------------------------------
+export const PAYOUT_CAP_MODES = [
+  { id: 'multiple', label: 'A multiple of the session amount' },
+  { id: 'flat', label: 'A flat amount per session' },
+  { id: 'lowest', label: 'Whichever is lower (multiple or flat)' },
+  { id: 'none', label: 'No limit' }
+]
+
+const money2 = (n) => Math.round(n * 100) / 100
+
+export function payoutRuleOf(tier) {
+  const known = PAYOUT_CAP_MODES.some((m) => m.id === tier?.payoutCapMode)
+  const mode = known ? tier.payoutCapMode : 'multiple'
+  const flat = tier?.maxPayoutFlat != null && Number.isFinite(Number(tier.maxPayoutFlat)) && Number(tier.maxPayoutFlat) > 0 ? Number(tier.maxPayoutFlat) : null
+  const multiplier = Number.isFinite(Number(tier?.maxPayoutMultiplier)) && Number(tier.maxPayoutMultiplier) >= 1 ? Number(tier.maxPayoutMultiplier) : 1
+  return { mode, multiplier, flat }
+}
+
+// Most one session of this size can pay out in total (Infinity = no limit). Never below the starting amount.
+export function maxTotalPayout(rule, amount) {
+  const start = Number(amount)
+  const byMultiple = start * rule.multiplier
+  if (rule.mode === 'none') return Infinity
+  let total = byMultiple
+  if (rule.mode === 'flat' && rule.flat != null) total = rule.flat
+  else if (rule.mode === 'lowest' && rule.flat != null) total = Math.min(byMultiple, rule.flat)
+  return money2(Math.max(start, total))
+}
+
+const usd = (n) => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
+
+// One-line plain-English rule, for admin screens and audit-style text.
+export function describePayoutRule(rule) {
+  if (rule.mode === 'none') return 'no limit'
+  if (rule.mode === 'flat' && rule.flat != null) return `${usd(rule.flat)} per session`
+  if (rule.mode === 'lowest' && rule.flat != null) return `the lower of ${rule.multiplier}x the session amount or ${usd(rule.flat)}`
+  return `${rule.multiplier}x the session amount`
+}
+
+// The big number and its small caption on a tier card. `label` is an English key that client pages pass through tr().
+export function payoutHeadline(tier) {
+  const rule = payoutRuleOf(tier)
+  if (rule.mode === 'none') return { value: 'No limit', label: 'Max payout per session' }
+  if (rule.mode === 'flat' && rule.flat != null) return { value: usd(rule.flat), label: 'Max payout per session' }
+  if (rule.mode === 'lowest' && rule.flat != null) return { value: `${rule.multiplier * 100}% / ${usd(rule.flat)}`, label: 'Max payout, whichever is lower' }
+  return { value: `${rule.multiplier * 100}%`, label: 'Max payout of session amount' }
+}

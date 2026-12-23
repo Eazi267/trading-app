@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { encodeId } from '../utils/publicIds.js'
 
 const router = Router()
 
@@ -58,7 +59,7 @@ router.get('/', requireAuth, async (req, res) => {
     const closedByOther = p.closed_by_id && p.closed_by_id !== p.owner_id
     orders.push({
       ...base,
-      id: `p${p.id}-open`,
+      id: `p${encodeId(p.id)}-open`,
       type: 'open_position',
       price: Number(p.entry_price),
       pnl: null,
@@ -68,7 +69,7 @@ router.get('/', requireAuth, async (req, res) => {
     if (p.closed_at) {
       orders.push({
         ...base,
-        id: `p${p.id}-close`,
+        id: `p${encodeId(p.id)}-close`,
         type: 'close_position',
         price: p.exit_price != null ? Number(p.exit_price) : null,
         pnl: p.pnl != null ? Number(p.pnl) : null,

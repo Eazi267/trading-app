@@ -5,10 +5,9 @@ import { useSettings } from '../context/SettingsContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import LanguageMenu from './LanguageMenu.jsx'
 
-// Same nav markup as Home.jsx's hardcoded header, pulled out so the
-// public content pages (About, Privacy, Help) share one definition
-// instead of three copies drifting apart over time.
-export default function PublicNav() {
+// The top bar of every public page (front page, About, Help, Privacy, "page not found"…).
+// `links` (optional) are shortcuts to parts of the same page, shown on wide screens: [{ href: '#tiers', label: 'Tiers' }].
+export default function PublicNav({ links = [] }) {
   const { currentUser } = useAuth()
   const { brand } = useSettings()
   const { t } = useLanguage()
@@ -25,16 +24,23 @@ export default function PublicNav() {
         </div>
         <span className="home-nav-name">{brand.name}</span>
       </Link>
+      {links.length > 0 && (
+        <div className="home-nav-links">
+          {links.map((l) => (l.to
+            ? <Link key={l.to} to={l.to}>{l.label}</Link>
+            : <a key={l.href} href={l.href}>{l.label}</a>))}
+        </div>
+      )}
       <div className="home-nav-actions">
         <LanguageMenu />
         {currentUser ? (
-          <Link to="/dashboard" className="btn-primary home-nav-cta" style={{ padding: '9px 16px', fontSize: 13.5 }}>
+          <Link to="/dashboard" className="btn-primary home-nav-cta">
             <span className="cta-long">{t('Go to dashboard')}</span><span className="cta-short">{t('Dashboard')}</span> <ArrowRight size={15} />
           </Link>
         ) : (
           <>
             <Link to="/login" className="home-nav-login">{t('Log in')}</Link>
-            <Link to="/signup" className="btn-primary home-nav-cta" style={{ padding: '9px 16px', fontSize: 13.5 }}>
+            <Link to="/signup" className="btn-primary home-nav-cta home-nav-signup">
               <span className="cta-long">{t('Get started')}</span><span className="cta-short">{t('Sign up')}</span> <ArrowRight size={15} />
             </Link>
           </>

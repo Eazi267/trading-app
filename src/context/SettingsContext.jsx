@@ -125,6 +125,13 @@ const DEFAULT_SETTINGS = {
   // with no chain concept (bank) don't use this.
   cryptoDepositInfo: {},
 
+  // Stage 58: the order the crypto networks are listed in wherever a client picks one (deposit, withdrawal, bind wallet);
+  // the first one is pre-selected. Shaped { usdt: ['BEP20 (BSC)', ...] }; {} = the built-in order (see config/paymentMethods.js).
+  depositNetworkOrder: {},
+
+  // Stage 59: new client accounts start with Support access switched on (the client is told and can change it in Settings).
+  supportAccessDefaultOn: true,
+
   withdrawalMin: 10,
   withdrawalMax: 100000,
   withdrawalInstructions: '',
@@ -147,31 +154,28 @@ const DEFAULT_SETTINGS = {
   blockchainVerificationEnabled: false,
   blockchainProviderName: '',
 
-  // Email sending — OFF by default. This is a genuine kill switch,
-  // not a provider selector: some buyers already run a separate
-  // system (CRM, helpdesk, their own mailer) for client email and
-  // don't want Pulse also trying to send and creating duplicates.
-  // Even when ON, no real email leaves the building yet — see
-  // src/services/email.js for why (no backend to hold provider
-  // credentials safely). This only controls whether the simulated
-  // Outbox logs entries as "would have sent" vs "skipped, disabled".
-  emailSendingEnabled: false,
-  // Each real deployment needs to send from ITS OWN domain, not a
-  // shared Pulse-owned one — otherwise SPF/DKIM/DMARC checks fail
-  // and the email gets flagged as spoofed, and it looks exactly like
-  // the scam pattern this project exists to avoid. Stored now,
-  // meaningful once a real provider is wired to the backend.
-  emailFromName: '',
-  emailFromAddress: '',
+  // Email (provider, sender, welcome and support wording) is NOT stored here: these settings are public.
+  // It lives on the server and is edited in Business Settings -> Email settings (Stage 53).
 
-  // Welcome email template — content only. Real delivery goes
-  // through sendEmail() (see src/services/email.js), gated by
-  // emailSendingEnabled above. Supports {{name}} in the body.
-  welcomeEmailSubject: 'Welcome!',
-  welcomeEmailBody: '',
-
-  // Help page Q&A — a plain array of { id, question, answer }.
+  // Help centre (the FAQ): self-service answers, written by the admin. Each item is
+  // { id, question, answer, category, hidden }. Title and intro are optional — empty means the built-in wording.
   helpQA: [],
+  // Stage 51: until the admin saves the Help centre editor once, starter questions (config/helpStandIn.js) stand in.
+  helpQAStandIn: true,
+  helpTitle: '',
+  helpIntro: '',
+
+  // Support page (personal, tracked cases): everything the client sees there is set by the admin too.
+  // supportTopics empty = the built-in topic list in src/config/supportTopics.js.
+  supportIntro: '',
+  supportResponseTime: '',
+  supportHours: '',
+  supportSuggestFaq: true,
+  supportTopics: [],
+
+  // Stage 51: the front page and Login / Sign up side-panel wording. null = the built-in stand-in text
+  // (config/frontPage.js); saved by the admin in Business Settings → Front page.
+  frontPage: null,
 
   // Raw HTML content pages — rendered with dangerouslySetInnerHTML
   // on their public pages. Admin-authored only (this form isn't

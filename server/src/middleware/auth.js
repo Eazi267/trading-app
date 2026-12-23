@@ -1,8 +1,12 @@
+import { decodeId } from '../utils/publicIds.js'
 import jwt from 'jsonwebtoken'
 import { pool } from '../db.js'
 import { hasPermission } from '../config/adminTiers.js'
 import { requireAdmin2faOn } from '../utils/appControls.js'
 import { readAuthCookie, CSRF_HEADER, CSRF_VALUE } from '../utils/authCookie.js'
+import { resolveViewAs, touchAssist } from '../utils/viewAs.js'
+import { assistAllows, ASSIST_REFUSAL } from '../utils/assistRules.js'
+import { assistStore } from '../utils/assistContext.js'
 
 // True when the house rule applies to this user and they haven't met it yet.
 // Also used by publicUser() so the website knows to send them to Settings.
@@ -15,7 +19,17 @@ export function adminNeedsTwoFactor(user) {
 // Loading fresh matters: a deactivated account's token would
 // otherwise stay valid until it expires — this makes deactivation
 // take effect immediately on the next request, not just at next login.
-export async function requireAuth(req, res, next) {
+//
+// Stage 54, "Sign in as this client": when a super admin has opened a view-only look at a client (second cookie,
+// see utils/viewAs.js), req.user BECOMES that client for the request and req.viewAs says who is really looking.
+// Anything that is not a plain read is refused here, for every route at once, so no future route can forget it.
+// req.realUser is always the person who is actually signed in.
+export const requireAuth = (req, res, next) => authenticate(req, res, next, true)
+// Same login check, but ignores any "view as client": for the few routes that must act as the real admin
+// (opening a view, ending it).
+export const requireRealAuth = (req, res, next) => authenticate(req, res, next, false)
+
+async function authenticate(req, res, next, allowViewAs) {
   const header = req.headers.authorization || ''
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : null
   const token = bearer || readAuthCookie(req)
@@ -30,7 +44,11 @@ export async function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET)
-    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [payload.sub])
+    // Stage 48: the cookie carries a scrambled id, never the row number. A cookie from before
+    // that change (plain number) decodes to nothing and simply asks the person to sign in again.
+    const userId = decodeId(payload.sub)
+    if (userId === null) return res.status(401).json({ error: 'Invalid or expired session.' })
+    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [userId])
     const user = rows[0]
     if (!user || user.deactivated_at) {
       return res.status(401).json({ error: 'Account not found or deactivated.' })
@@ -45,6 +63,26 @@ export async function requireAuth(req, res, next) {
       return res.status(403).json({ error: 'Two-factor login is required for admin accounts. Set it up in Settings first.', code: 'two_factor_setup_required' })
     }
     req.user = user
+    req.realUser = user
+    if (allowViewAs && user.role === 'admin') {
+      const view = await resolveViewAs(req, res, user)
+      if (view) {
+        const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+        const assist = view.session.mode === 'assist'
+        if (isWrite && !(assist && assistAllows(req.method, req.baseUrl + req.path, req.body))) {
+          if (assist) return res.status(403).json({ error: ASSIST_REFUSAL, code: 'assist_not_allowed' })
+          return res.status(403).json({ error: `View only: you are looking at ${view.target.name}'s account for support, so nothing can be changed. Use "Back to admin" at the top to leave.`, code: 'view_as_read_only' })
+        }
+        req.user = view.target
+        req.viewAs = { admin: user, mode: view.session.mode, expiresAt: view.session.expires_at, startedAt: view.session.started_at }
+        if (assist) {
+          // "Idle" means no clicks at all: the website's own once-a-minute check on /api/auth/me must not keep it alive.
+          if (!(req.baseUrl === '/api/auth' && req.path === '/me')) touchAssist(view.session.id)
+          // From here on, anything this request writes to the audit log is credited to the real admin (utils/auditLog.js).
+          return assistStore.run({ admin: user, target: view.target }, next)
+        }
+      }
+    }
     next()
   } catch {
     return res.status(401).json({ error: 'Invalid or expired session.' })

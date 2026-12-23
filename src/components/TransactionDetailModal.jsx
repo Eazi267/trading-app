@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShieldAlert, Send, Camera, Flag } from 'lucide-react'
+import { ShieldAlert, Send, Camera, Flag, KeyRound, ArrowDownToLine, ArrowUpFromLine, Receipt, Gift, Wrench, RotateCcw, TrendingUp } from 'lucide-react'
 import Modal from './Modal.jsx'
 import EvidenceImages, { forgetEvidence } from './EvidenceImages.jsx'
 import ScreenshotUploader from './ScreenshotUploader.jsx'
@@ -11,6 +11,11 @@ import { METHOD_LABELS } from '../config/paymentMethods.js'
 import { apiRequest } from '../api/client.js'
 import { hasPermission } from '../config/adminTiers.js'
 import { BonusLockStatus, LockPhrase } from './BonusOffers.jsx'
+import SupportTag from './SupportTag.jsx'
+import { isCreditTx, statusLabel, statusTone, coinLine, isLifecycle } from '../utils/txView.js'
+import { TxTrack } from './TxProgress.jsx'
+import { StatusMessagePanel, MarkSentPanel } from './TxAdminPanels.jsx'
+import { useIdemKey } from '../utils/idemKey.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -22,6 +27,16 @@ function formatType(type) {
   if (type === 'signup_bonus') return 'First-deposit bonus'
   if (type === 'adjustment') return 'Account adjustment'
   return type.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
+function HeroIcon({ type }) {
+  if (type === 'deposit') return <ArrowDownToLine size={22} />
+  if (type === 'withdrawal') return <ArrowUpFromLine size={22} />
+  if (type === 'session_settlement' || type === 'capped_profit_release') return <TrendingUp size={22} />
+  if (type === 'referral_bonus' || type === 'signup_bonus' || type === 'event_bonus') return <Gift size={22} />
+  if (type === 'reversal') return <RotateCcw size={22} />
+  if (type === 'adjustment') return <Wrench size={22} />
+  return <Receipt size={22} />
 }
 
 // Shared by the client's own transaction views (Transactions.jsx,
@@ -45,18 +60,29 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
   const [disputeBusy, setDisputeBusy] = useState(false)
   const [disputeCaseId, setDisputeCaseId] = useState(null)
   const [proofShots, setProofShots] = useState([])
+  const proofIdem = useIdemKey() // Stage 58: a double tap on Submit proof sends one request
+  const [proofBusy, setProofBusy] = useState(false)
   const [proofError, setProofError] = useState('')
   const [submittingProof, setSubmittingProof] = useState(false)
   const [reversing, setReversing] = useState(false)
   const [reverseReason, setReverseReason] = useState('')
   const [reverseError, setReverseError] = useState('')
   const [reverseBusy, setReverseBusy] = useState(false)
+  // Stage 61: take a declined request back to "waiting for review"
+  const [reopening, setReopening] = useState(false)
+  const [reopenReason, setReopenReason] = useState('')
+  const [reopenError, setReopenError] = useState('')
+  const [reopenBusy, setReopenBusy] = useState(false)
 
   if (!transaction) return null
-  const t = transaction
+  // the live copy from the app's list, so a status message or a "sent" mark shows up here right after it is saved
+  const t = (transactions || []).find((x) => String(x.id) === String(transaction.id)) || transaction
   const wasCorrected = t.requestedAmount != null && t.requestedAmount !== t.amount
   const isOwner = !isAdmin && currentUser?.id === t.userId
   const canAppeal = isOwner && wasCorrected && !t.appealed
+  const coin = coinLine(t, METHOD_LABELS)
+  const showSign = ['deposit', 'withdrawal', 'signup_bonus', 'event_bonus', 'referral_bonus', 'session_settlement', 'capped_profit_release', 'fee_payment'].includes(t.type)
+  const showSteps = isLifecycle(t)
   const canSubmitProof = isOwner && t.status === 'pending' && (t.type === 'deposit' || t.type === 'fee_payment') && !t.clientConfirmed
 
   async function handleDispute() {
@@ -92,60 +118,135 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
     onClose()
   }
 
+  // Admin: a DECLINED request can be put back to "waiting for review" (declined by mistake). Nothing is edited behind
+  // anyone's back: a reason is required, it is audited, the client is told, and the history stays on the request.
+  // Stage 62: while a deposit, withdrawal or fee payment is waiting, finance admins can post the status line the client sees,
+  // and (withdrawals) mark the payout as sent.
+  const canManageFlow = isAdmin && hasPermission(currentUser, 'finance') && t.status === 'pending' && isLifecycle(t)
+  const REOPENABLE = ['deposit', 'withdrawal', 'fee_payment', 'session_settlement', 'capped_profit_release']
+  const canReopen = isAdmin && hasPermission(currentUser, 'finance') && t.status === 'rejected' && REOPENABLE.includes(t.type)
+  const reopenHistory = Array.isArray(t.details?.reopens) ? t.details.reopens : []
+  const REOPEN_QUICK = ['Declined by mistake', 'Checked again — it is fine', 'The client sent what was missing']
+
+  async function handleReopen() {
+    if (reopenBusy) return
+    setReopenBusy(true); setReopenError('')
+    try {
+      const result = await apiRequest(`/api/transactions/${t.id}/reopen`, { method: 'POST', body: { reason: reopenReason } })
+      if (result.error) return setReopenError(result.error)
+      await refreshTransactions()
+      setReopening(false)
+      setReopenReason('')
+      onClose()
+    } finally {
+      setReopenBusy(false)
+    }
+  }
+
   async function handleSubmitProof() {
-    const result = await submitDepositProof(t.id, proofShots)
-    forgetEvidence(t.id)
-    if (result.error) return setProofError(result.error)
-    setProofError('')
-    setSubmittingProof(false)
+    if (proofBusy) return
+    setProofBusy(true)
+    try {
+      const result = await submitDepositProof(t.id, proofShots, proofIdem.keyFor({ id: t.id, sizes: proofShots.map((x) => x.length) }))
+      forgetEvidence(t.id)
+      if (result.error) return setProofError(result.error)
+      proofIdem.done()
+      setProofError('')
+      setSubmittingProof(false)
+    } finally {
+      setProofBusy(false)
+    }
   }
 
   return (
     <Modal open={!!transaction} onClose={onClose} title={formatType(t.type)}>
       <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="stats-grid responsive-grid-2 u-grid-template-column-1fr-1fr">
-          <div className="stat-card">
-            <div className="stat-label">Amount</div>
-            <div className="stat-value">{formatMoney(t.amount)}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Status</div>
-            <div style={{ marginTop: 4 }}><span className={'status-pill status-' + t.status}>{t.status}</span></div>
-          </div>
+        <div className="bb-hero">
+          <div className={'bb-hero-ico ' + (isCreditTx(t) ? 'in' : 'out')} aria-hidden="true"><HeroIcon type={t.type} /></div>
+          <div className="bb-hero-label">{formatType(t.type)}{coin ? ` · ${coin}` : ''}</div>
+          <div className="bb-hero-amount mono">{showSign ? (isCreditTx(t) ? '+' : '−') : ''}{formatMoney(t.amount)}</div>
+          <span className={'status-pill bb-status bb-' + statusTone(t) + ' status-' + t.status}><i aria-hidden="true" />{statusLabel(t)}</span>
         </div>
 
-        <div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>Details</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13.5 }}>
-            <div className="u-d-flex_jc-space-between">
-              <span className="u-c-text-muted">Transaction ID</span>
+        {showSteps && <TxTrack t={t} />}
+
+        {t.recordedBySupport && (
+          <div className="support-note" role="note">
+            <KeyRound size={16} aria-hidden="true" />
+            <div>
+              <strong>Recorded by support{t.recordedByAdminName ? ` (${t.recordedByAdminName})` : ''}.</strong>{' '}
+              {isOwner
+                ? 'A support admin did this for you because support access is switched on in your Settings. If you did not agree to it, dispute it below.'
+                : 'Done during an assisted visit, with the client\'s standing support access. A different admin must approve it.'}
+              {isOwner && !disputeCaseId && !disputing && (
+                <div><button type="button" className="tx-dispute-btn" onClick={() => { setDisputing(true); setDisputeReason('support_not_agreed') }}><Flag size={14} /> I did not agree to this</button></div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="bb-card">
+          <div className="bb-card-title">Details</div>
+          <div className="bb-rows">
+            {t.type === 'withdrawal' && t.withdrawalMethod && (
+              <>
+                <div className="bb-row"><span className="u-c-text-muted">Coin</span><span>{METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}</span></div>
+                {t.withdrawalChain && <div className="bb-row"><span className="u-c-text-muted">Network</span><span>{t.withdrawalChain}</span></div>}
+                {t.destinationAddress && (
+                  <div className="bb-row">
+                    <span className="u-c-text-muted">Withdrawal address</span>
+                    <span className="bb-copy"><span className="bb-addr mono-inline">{t.destinationAddress}</span><CopyButton value={t.destinationAddress} label="Copy address" size={12} /></span>
+                  </div>
+                )}
+                {t.sentReference && (
+                  <div className="bb-row" data-testid="tx-payout-ref">
+                    <span className="u-c-text-muted">Payout reference</span>
+                    <span className="bb-copy"><span className="bb-addr mono-inline">{t.sentReference}</span><CopyButton value={t.sentReference} label="Copy payout reference" size={12} /></span>
+                  </div>
+                )}
+              </>
+            )}
+            {(t.type === 'deposit' || t.type === 'fee_payment') && t.depositMethod && (
+              <>
+                <div className="bb-row"><span className="u-c-text-muted">Coin</span><span>{METHOD_LABELS[t.depositMethod] || t.depositMethod}</span></div>
+                {t.depositChain && <div className="bb-row"><span className="u-c-text-muted">Network</span><span>{t.depositChain}</span></div>}
+                {t.depositReference && (
+                  <div className="bb-row">
+                    <span className="u-c-text-muted">TxID / reference</span>
+                    <span className="bb-copy"><span className="bb-addr mono-inline">{t.depositReference}</span><CopyButton value={t.depositReference} label="Copy reference" size={12} /></span>
+                  </div>
+                )}
+              </>
+            )}
+            {(t.type === 'deposit' || t.type === 'fee_payment') && t.clientConfirmed && (
+              <div className="bb-row" data-testid="tx-proof-row">
+                <span className="u-c-text-muted">Proof</span>
+                <span>{t.clientProofCount > 0 ? `${t.clientProofCount} screenshot${t.clientProofCount === 1 ? '' : 's'}` : 'Transaction ID'}{t.clientProofCount > 0 && t.depositReference ? ' + transaction ID' : ''}{t.clientConfirmedAt ? ` · ${formatDateTime(t.clientConfirmedAt)}` : ''}</span>
+              </div>
+            )}
+            {t.type === 'fee_payment' && Array.isArray(t.feeAllocations) && t.feeAllocations.length > 0 && (
+              <div className="bb-row" data-testid="tx-covers-row" style={{ alignItems: 'flex-start' }}>
+                <span className="u-c-text-muted">Pays toward</span>
+                <span style={{ display: 'grid', gap: 3, textAlign: 'right' }}>
+                  {t.feeAllocations.map((a, i) => {
+                    const fee = (transactions || []).find((x) => String(x.id) === String(a.feeId))
+                    return <span key={i}>{(fee?.note || 'Fee') + (fee ? ` (${new Date(fee.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})` : '')}: {formatMoney(Number(a.amount))}</span>
+                  })}
+                  {t.spilloverAmount > 0 && <span>Over what was owed: {formatMoney(t.spilloverAmount)}</span>}
+                </span>
+              </div>
+            )}
+            <div className="bb-row">
+              <span className="u-c-text-muted">Order No.</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span className="mono-inline" style={{ wordBreak: 'break-all', textAlign: 'right' }}>{t.ref || `#${t.id}`}</span>
                 <CopyButton value={String(t.ref || t.id)} label="Copy transaction ID" size={12} />
               </span>
             </div>
-            <div className="u-d-flex_jc-space-between">
-              <span className="u-c-text-muted">Date &amp; time</span>
+            <div className="bb-row">
+              <span className="u-c-text-muted">Time</span>
               <span>{formatDateTime(t.date)}</span>
             </div>
-            {t.type === 'withdrawal' && t.withdrawalMethod && (
-              <div className="u-d-flex_jc-space-between_gap-12">
-                <span className="u-c-text-muted">Method</span>
-                <span className="u-ta-right">
-                  {METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}
-                  {t.destinationAddress && <div className="u-x1sodq1"><span>{t.destinationAddress}</span><CopyButton value={t.destinationAddress} label="Copy address" size={12} /></div>}
-                </span>
-              </div>
-            )}
-            {(t.type === 'deposit' || t.type === 'fee_payment') && t.depositMethod && (
-              <div className="u-d-flex_jc-space-between_gap-12">
-                <span className="u-c-text-muted">Method</span>
-                <span className="u-ta-right">
-                  {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}
-                  {t.depositReference && <div className="u-x1sodq1"><span>Ref: {t.depositReference}</span><CopyButton value={t.depositReference} label="Copy reference" size={12} /></div>}
-                </span>
-              </div>
-            )}
             {(t.type === 'signup_bonus' || t.type === 'event_bonus') && t.details?.percent != null && (
               <>
                 {t.details.eventName && (
@@ -195,8 +296,8 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
             </div>
             <div className="u-fs-13_c-text">
               {isOwner
-                ? "Your proof has been submitted — your account manager will review it shortly."
-                : 'Awaiting your review — check the proof below before approving or correcting.'}
+                ? (t.status === 'pending' ? "Your proof has been submitted — your account manager will review it shortly." : "Your proof was submitted.")
+                : (t.status === 'pending' ? 'Awaiting your review — check the proof below before approving or correcting.' : t.status === 'rejected' ? 'This request was declined. The proof they sent is kept below.' : 'The proof they sent is kept below.')}
             </div>
             {t.clientProofCount > 0 && (
               <div className="u-x1incfu">
@@ -219,7 +320,7 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
                 </div>
                 <ScreenshotUploader label="Proof of payment" images={proofShots} onChange={setProofShots} />
                 {proofError && <div className="form-error u-mt-8">{proofError}</div>}
-                <button className="tx-btn deposit u-mt-10_p-8-16_fs-13" onClick={handleSubmitProof}>
+                <button className="tx-btn deposit u-mt-10_p-8-16_fs-13" disabled={proofBusy} onClick={handleSubmitProof}>
                   Submit proof
                 </button>
               </>
@@ -282,7 +383,7 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
               <div className="tx-dispute-form">
                 <div className="tx-dispute-title">What is wrong with this {t.type.replace(/_/g, ' ')}?</div>
                 <div className="tx-dispute-reasons" role="radiogroup" aria-label="Problem">
-                  {[['not_credited', 'Funds sent, not credited'], ['wrong_amount', 'Wrong amount'], ['rejected_wrongly', 'Rejected by mistake'], ['delayed', 'Taking too long'], ['not_mine', 'I do not recognise it'], ['other', 'Something else']].map(([id, label]) => (
+                  {[...(t.recordedBySupport ? [['support_not_agreed', 'Support did this without my agreement']] : []), ['not_credited', 'Funds sent, not credited'], ['wrong_amount', 'Wrong amount'], ['rejected_wrongly', 'Rejected by mistake'], ['delayed', 'Taking too long'], ['not_mine', 'I do not recognise it'], ['other', 'Something else']].map(([id, label]) => (
                     <button key={id} type="button" role="radio" aria-checked={disputeReason === id} className={'tx-dispute-chip' + (disputeReason === id ? ' on' : '')} onClick={() => setDisputeReason(id)}>{label}</button>
                   ))}
                 </div>
@@ -329,7 +430,44 @@ export default function TransactionDetailModal({ transaction, isAdmin, onClose }
               {alreadyReversed && (
                 <div className="u-c-text-muted">This transaction has been reversed.</div>
               )}
+              {reopenHistory.length > 0 && (
+                <div className="u-c-text-muted" data-testid="reopen-history">
+                  Reopened {reopenHistory.length === 1 ? 'once' : `${reopenHistory.length} times`}
+                  {' — last by '}{reopenHistory[reopenHistory.length - 1].byName || 'an admin'}
+                  {reopenHistory[reopenHistory.length - 1].at ? ` · ${formatDateTime(reopenHistory[reopenHistory.length - 1].at)}` : ''}
+                  {reopenHistory[reopenHistory.length - 1].reason ? ` — “${reopenHistory[reopenHistory.length - 1].reason}”` : ''}
+                </div>
+              )}
             </div>
+            {canManageFlow && (
+              <div style={{ display: 'grid', gap: 10, marginTop: 12 }} data-testid="flow-panels">
+                {t.type === 'withdrawal' && <MarkSentPanel key={'s' + t.id + (t.sentAt || '')} tx={t} />}
+                <StatusMessagePanel key={'m' + t.id} tx={t} />
+              </div>
+            )}
+            {canReopen && !reopening && (
+              <button type="button" className="tx-btn" style={{ marginTop: 10, padding: '7px 12px', fontSize: 12.5 }} onClick={() => setReopening(true)}>
+                Reopen this declined request…
+              </button>
+            )}
+            {canReopen && reopening && (
+              <div className="u-mt-10" data-testid="reopen-panel">
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  This puts the request back to “waiting for review” so you can approve or decline it again. Nothing moves until it is approved. The reopen is recorded in the audit log and the client is told it is back under review.
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                  {REOPEN_QUICK.map((q) => (
+                    <button key={q} type="button" className="tx-btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setReopenReason(q)}>{q}</button>
+                  ))}
+                </div>
+                <textarea rows={2} value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Reason (required, 5–500 characters)" aria-label="Reason for reopening" style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12.5, resize: 'vertical' }} />
+                {reopenError && <div role="alert" style={{ color: 'var(--danger)', fontSize: 12.5, marginTop: 6 }}>{reopenError}</div>}
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <button type="button" className="tx-btn" disabled={reopenBusy} onClick={handleReopen}>{reopenBusy ? 'Reopening…' : 'Confirm reopen'}</button>
+                  <button type="button" className="tx-btn" disabled={reopenBusy} onClick={() => { setReopening(false); setReopenError('') }}>Cancel</button>
+                </div>
+              </div>
+            )}
             {canReverse && !reversing && (
               <button type="button" className="tx-btn" style={{ marginTop: 10, padding: '7px 12px', fontSize: 12.5 }} onClick={() => setReversing(true)}>
                 Reverse this {t.type}…

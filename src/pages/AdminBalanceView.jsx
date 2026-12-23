@@ -7,6 +7,7 @@ import { useCountUp } from '../hooks/useCountUp.js'
 import { useSkeleton } from '../hooks/useSkeleton.js'
 import { getTier, TIERS } from '../config/tiers.js'
 import { getPlatformTotals, getClientBalances } from '../utils/adminAnalytics.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -84,7 +85,7 @@ export default function AdminBalanceView() {
         ) : (
           <div className="rf-list">
             {balances.map((b) => (
-              <Link key={b.user.id} to={`/admin/users/${b.user.id}`} className="rf-item ad-link cl-row bal-row">
+              <Link key={b.user.id} to={clientPath(b.user.id)} className="rf-item ad-link cl-row bal-row">
                 <span className="rf-av">{(b.user.name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>
                 <span className="rf-who">
                   <strong>{b.user.name}</strong>

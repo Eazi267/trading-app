@@ -7,6 +7,7 @@ import ToastContainer from './ToastContainer.jsx'
 import RippleEffect from './RippleEffect.jsx'
 import EmailVerifyBanner from './EmailVerifyBanner.jsx'
 import PullToRefresh from './PullToRefresh.jsx'
+import ViewAsBanner from './ViewAsBanner.jsx'
 import { startFittingNumbers } from '../utils/fitNumbers.js'
 
 export default function Layout({ pageTitle, children }) {
@@ -27,6 +28,8 @@ export default function Layout({ pageTitle, children }) {
   useEffect(() => startFittingNumbers(document.querySelector('.app-shell')), [pageTitle])
 
   return (
+    <>
+    <ViewAsBanner />
     <div className="app-shell">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className={'sidebar-backdrop' + (sidebarOpen ? ' open' : '')} onClick={() => setSidebarOpen(false)} />
@@ -40,5 +43,6 @@ export default function Layout({ pageTitle, children }) {
       <ToastContainer />
       <RippleEffect />
     </div>
+    </>
   )
 }

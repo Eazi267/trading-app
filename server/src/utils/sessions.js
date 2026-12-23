@@ -1,5 +1,5 @@
 import { pool } from '../db.js'
-import { getTier } from '../config/tiers.js'
+import { getTier, payoutRuleOf, ruleFromSnapshot, maxProfit, describePayoutRule } from '../config/tiers.js'
 import { getPricesForSession, clearSessionScenarios } from '../services/scenarioEngine.js'
 import { notify } from './notifications.js'
 
@@ -30,10 +30,18 @@ export async function sessionCurrentValue(session, openPositions, currentPrices)
   return Number(session.cash) + positionsValue
 }
 
+// The payout rule a session settles under: the copy frozen onto it when it started (so changing a tier later never
+// moves the goalposts for a session that is already running), or - for sessions that started before Stage 49 - the
+// tier's rule as it is now. Null only if the tier is gone AND nothing was frozen (then nothing is capped).
+export function ruleForSession(session) {
+  return ruleFromSnapshot(session.payout_rule) || (getTier(session.tier_id) ? payoutRuleOf(getTier(session.tier_id)) : null)
+}
+
 // Settles a session at close (manual or auto-expiry): every open
 // position's equity is realized, rawPnl is the honest uncapped
-// result, and payout is rawPnl run through the tier's
-// maxPayoutMultiplier — capping only the UPSIDE. A loss is never
+// result, and payout is rawPnl run through the session's payout
+// rule (a multiple of the starting amount, a flat amount, the lower
+// of both, or no limit) - capping only the UPSIDE. A loss is never
 // capped; only real, calculated gains are bounded, and only once a
 // session actually closes (matches config/tiers.js's own comment on
 // this). Whatever's capped away becomes excessPending, a separate
@@ -43,18 +51,20 @@ export function computeSessionSettlement(session, openPositions, currentPrices) 
   const endValue = openPositions.reduce((sum, p) => sum + positionEquity(p, currentPrices), Number(session.cash))
   const rawPnl = endValue - Number(session.amount)
 
-  const tier = getTier(session.tier_id)
+  const rule = ruleForSession(session)
   let payout = rawPnl
   let excessPending = 0
-  if (tier && rawPnl > 0) {
-    const cap = Number(session.amount) * (tier.maxPayoutMultiplier - 1) // multiplier is on total payout, cap here is on the PROFIT portion
-    if (rawPnl > cap) {
-      payout = cap
-      excessPending = rawPnl - cap
+  let profitLimit = null
+  if (rule) {
+    const limit = maxProfit(rule, session.amount) // profit portion; Infinity when the rule is "no limit"
+    profitLimit = limit === Infinity ? null : limit
+    if (rawPnl > 0 && rawPnl > limit) {
+      payout = limit
+      excessPending = rawPnl - limit
     }
   }
 
-  return { endValue, rawPnl, payout, excessPending }
+  return { endValue, rawPnl, payout, excessPending, rule, profitLimit }
 }
 
 // Closes one session for real: realizes every open position, writes
@@ -70,7 +80,7 @@ export async function settleSession(session, reason) {
     [session.id]
   )
   const currentPrices = getPricesForSession(session.id) // the SAME price the console and the client saw
-  const { endValue, rawPnl, payout, excessPending } = computeSessionSettlement(session, openPositions, currentPrices)
+  const { endValue, rawPnl, payout, excessPending, rule } = computeSessionSettlement(session, openPositions, currentPrices)
 
   // Record each position's own exit price and result for trade history
   // (closed_by_id stays NULL: a settlement closes them, not a person).
@@ -106,7 +116,7 @@ export async function settleSession(session, reason) {
     session.user_id,
     payout >= 0 ? 'session_settled_profit' : 'session_settled_loss',
     payout >= 0 ? 'Session closed in profit' : 'Session closed at a loss',
-    `Result: ${payout >= 0 ? '+' : ''}$${payout.toFixed(2)}${payout < rawPnl ? ' (capped by tier)' : ''} — pending admin certification before it's added to your balance.`,
+    `Result: ${payout >= 0 ? '+' : ''}$${payout.toFixed(2)}${payout < rawPnl ? ' (capped by the payout limit)' : ''} — pending admin certification before it's added to your balance.`,
     { sessionId: session.id, payout: Number(payout.toFixed(2)), rawPnl: Number(rawPnl.toFixed(2)) }
   )
   if (excessPending > 0) {
@@ -114,7 +124,7 @@ export async function settleSession(session, reason) {
       session.user_id,
       'capped_profit_pending',
       'Extra profit pending review',
-      `This session outperformed its tier cap by $${excessPending.toFixed(2)}. That extra amount is held for admin review before it's added to your balance.`,
+      `This session earned $${excessPending.toFixed(2)} more than its payout limit (${rule ? describePayoutRule(rule) : 'the tier limit'}). That extra amount is held. Once a release fee has been set and paid, it can be released to your balance. Open the session to see where it stands.`,
       { sessionId: session.id, excessPending: Number(excessPending.toFixed(2)) }
     )
   }

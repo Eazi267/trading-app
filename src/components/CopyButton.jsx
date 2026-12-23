@@ -23,7 +23,9 @@ export default function CopyButton({ value, label = 'Copy', size = 14, style }) 
       onClick={handleCopy}
       title={copied ? 'Copied!' : label}
       aria-label={label}
+      className="copy-btn"
       style={{
+        position: 'relative',
         background: 'none',
         border: 'none',
         padding: 2,

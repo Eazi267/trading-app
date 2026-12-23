@@ -1,15 +1,18 @@
 import { useLanguage } from '../context/LanguageContext.jsx'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import SessionDetailModal from '../components/SessionDetailModal.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { CheckCircle2, Lock, TrendingUp, TrendingDown, Clock3, History, Sparkles, Sprout, Gem, Crown, X, ChevronDown, ArrowDownCircle, ArrowUpCircle } from 'lucide-react'
 import { PhoneTabs } from '../components/PhoneKit.jsx'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import { useApp, positionEquity } from '../context/AppContext.jsx'
+import { useIdemKey } from '../utils/idemKey.js'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { TIERS, getTier } from '../config/tiers.js'
+import { heldProfitState, heldMessage } from '../utils/heldProfit.js'
+import { TIERS, getTier, payoutHeadline, payoutRuleOf, maxTotalPayout } from '../config/tiers.js'
 import { resolveDisplayCurrency, formatCurrency } from '../config/currencies.js'
 
 function formatMoney(n) {
@@ -59,6 +62,10 @@ export default function Sessions() {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [closeError, setCloseError] = useState('')
+  // Stage 57: one tap = one session (see utils/idemKey.js)
+  const idem = useIdemKey()
+  const startBusy = useRef(false)
+  const [starting, setStarting] = useState(false)
   const [expandedSessionId, setExpandedSessionId] = useState(null)
 
   const { available } = getBalanceBreakdown(currentUser.id)
@@ -77,19 +84,50 @@ export default function Sessions() {
   const unlockedVipTier = currentUser.vipUnlocked ? getTier(currentUser.vipUnlocked) : null
   const visibleTiers = unlockedVipTier ? [...TIERS, unlockedVipTier] : TIERS
 
-  async function handleStart() {
+  // Stage 62: committing money to a session is not a one-tap action. The button checks the form and opens a confirmation that spells out
+  // the tier, the amount, the length and what is left available; only "Yes" there starts the session.
+  const [confirmStart, setConfirmStart] = useState(null) // { value }
+  const [confirmStartError, setConfirmStartError] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState(null) // the awaiting session about to be cancelled
+  const [confirmCancelError, setConfirmCancelError] = useState('')
+
+  function handleStart() {
     setError('')
     const value = parseFloat(amount)
     if (!value || value <= 0) {
       setError('Enter an amount above zero.')
       return
     }
-    const result = await startSession(currentUser.id, selectedTier, value, duration)
-    if (result.error) {
-      setError(result.error)
+    if (value > available + 0.005) {
+      setError(`You can commit up to ${formatMoney(available)} right now.`)
       return
     }
-    setAmount('')
+    setConfirmStartError('')
+    setConfirmStart({ value })
+  }
+
+  async function runStart() {
+    if (startBusy.current || !confirmStart) return
+    startBusy.current = true
+    setStarting(true)
+    try {
+      const { value } = confirmStart
+      const result = await startSession(currentUser.id, selectedTier, value, duration, idem.keyFor({ tier: selectedTier, value, duration }))
+      if (result.error) {
+        setConfirmStartError(result.error)
+        return
+      }
+      idem.done()
+      setAmount('')
+      setConfirmStart(null)
+    } finally { startBusy.current = false; setStarting(false) }
+  }
+
+  async function runCancel() {
+    if (!confirmCancel) return
+    const result = await cancelAwaitingSession(confirmCancel.id)
+    if (result?.error) return setConfirmCancelError(result.error)
+    setConfirmCancel(null)
   }
 
   async function handleClose(sessionId) {
@@ -137,8 +175,8 @@ export default function Sessions() {
                     {isSelected && <CheckCircle2 size={16} className="pg-tier-check" />}
                   </div>
                   <p>{tier.description}</p>
-                  <div className="pg-tier-payout">{tier.maxPayoutMultiplier * 100}%</div>
-                  <div className="dz-muted">{tr('Max payout of session amount')}</div>
+                  <div className="pg-tier-payout">{payoutHeadline(tier).value}</div>
+                  <div className="dz-muted">{tr(payoutHeadline(tier).label)}</div>
                   <div className="pg-tier-range">{formatMoney(tier.minDeposit)} – {formatMoney(tier.maxDeposit)}</div>
                   <div className="pg-pills">
                     <span>{tier.leverageRange.min}x–{tier.leverageRange.max}x leverage</span>
@@ -209,7 +247,7 @@ export default function Sessions() {
             )
           })()}
 
-          <button className="btn-primary pg-start-btn" onClick={handleStart}>{isManaged ? 'Commit funds' : tr('Start session')}</button>
+          <button className="btn-primary pg-start-btn" disabled={starting} onClick={handleStart}>{isManaged ? 'Commit funds' : tr('Start session')}</button>
           {available <= 0 && (
             <p className="dz-muted u-mt-10">
               You don't have available balance yet — deposit first from the Deposit / Withdraw page.
@@ -236,7 +274,7 @@ export default function Sessions() {
                 <div className="pg-sum-row"><span>{tr('Tier')}</span><strong>{tier.name}</strong></div>
                 <div className="pg-sum-row"><span>{tr('Amount')}</span><strong className="mono">{valid ? formatMoney(value) : '—'}</strong></div>
                 <div className="pg-sum-row"><span>{tr('Length')}</span><strong>{duration} day{duration === 1 ? '' : 's'}</strong></div>
-                <div className="pg-sum-row"><span>{tr('Gain ceiling')}</span><strong className="mono">{valid ? formatMoney(value * tier.maxPayoutMultiplier) : `${tier.maxPayoutMultiplier * 100}%`}</strong></div>
+                <div className="pg-sum-row"><span>{tr('Gain ceiling')}</span><strong className="mono">{(() => { const ceiling = valid ? maxTotalPayout(payoutRuleOf(tier), value) : null; return ceiling === Infinity ? tr('No limit') : ceiling != null ? formatMoney(ceiling) : payoutHeadline(tier).value })()}</strong></div>
                 {valid && !inRange && (
                   <p className="pg-warn">This tier accepts {formatMoney(tier.minDeposit)} – {formatMoney(tier.maxDeposit)}. Pick another tier or adjust the amount.</p>
                 )}
@@ -255,7 +293,7 @@ export default function Sessions() {
             {awaitingSessions.map((s) => {
               const tier = getTier(s.tierId)
               return (
-                <div key={s.id} className="entity-card entity-card-accent-pending">
+                <div key={s.id} className="entity-card clickable is-awaiting entity-card-accent-pending" role="button" tabIndex={0} aria-label={`${tier?.name || s.tierId} — ${tr('Details')}`} onClick={() => setDetailId(s.id)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setDetailId(s.id) }}>
                   <div className="icon-badge"><Lock size={17} /></div>
                   <div className="entity-card-body">
                     <div className="entity-card-title">{tier?.name || s.tierId} · {formatMoney(s.amount)} committed</div>
@@ -266,7 +304,7 @@ export default function Sessions() {
                   </div>
                   <button
                     className="tx-btn withdraw u-p-6-12_fs-12_flex-none"
-                    onClick={() => cancelAwaitingSession(s.id)}
+                    onClick={(e) => { e.stopPropagation(); setConfirmCancelError(''); setConfirmCancel(s) }}
                   >
                     Cancel
                   </button>
@@ -378,6 +416,7 @@ export default function Sessions() {
                     )}
 
                     <div className="investment-card-footer">
+                      <button type="button" className="sx-open" onClick={(e) => { e.stopPropagation(); setDetailId(s.id) }}>{tr('Full breakdown')}</button>
                       {isExpired ? (
                         <button className="tx-btn withdraw u-p-6-12_fs-12_flex-none" onClick={(e) => { e.stopPropagation(); handleClose(s.id) }}>
                           End session
@@ -427,7 +466,7 @@ export default function Sessions() {
                         ? <span>Cancelled {formatDate(s.closedAt)} — never started, funds released</span>
                         : <span>{formatDate(s.startedAt)} → {formatDate(s.closedAt)}</span>}
                       {awaitingCertification && <span className="u-c-accent-bright">Awaiting certification</span>}
-                      {wasCapped && <span>Tier cap reached — extra {formatMoney(s.excessPending || (s.rawPnl - s.payout))} pending review</span>}
+                      {wasCapped && (() => { const h = heldProfitState(s, transactions); return h ? <span className={'sd-held-line is-' + h.state}>{heldMessage(h, tr, formatMoney)}</span> : null })()}
                     </div>
                   </div>
                   {!isCancelled && (
@@ -443,6 +482,47 @@ export default function Sessions() {
       </div>
       {detailSession && (
         <SessionDetailModal session={detailSession} orders={orders} transactions={transactions} onClose={() => { setDetailId(null); if (params.get('session')) setParams({}, { replace: true }) }} />
+      )}
+      {confirmStart && (() => {
+        const tier = getTier(selectedTier)
+        const left = Math.max(0, available - confirmStart.value)
+        return (
+          <ConfirmDialog
+            open
+            title={isManaged ? tr('Commit these funds?') : tr('Start this session?')}
+            description={isManaged
+              ? tr('The amount leaves your available balance right away. The timer starts once your account manager begins the session.')
+              : tr('The amount leaves your available balance now and stays committed until the session ends.')}
+            facts={[
+              { label: tr('Tier'), value: tier?.name || selectedTier },
+              { label: tr('Amount to commit'), value: formatMoney(confirmStart.value) },
+              { label: tr('Session length'), value: `${duration} ${duration === 1 ? tr('day') : tr('days')}` },
+              { label: tr('Left available'), value: formatMoney(left) }
+            ]}
+            warning={tr('A session result can be a gain or a loss. The tier limits what a gain pays out; a loss is never capped.')}
+            confirmLabel={isManaged ? tr('Yes, commit funds') : tr('Yes, start session')}
+            error={confirmStartError}
+            onConfirm={runStart}
+            onCancel={() => { setConfirmStart(null); setConfirmStartError('') }}
+          />
+        )
+      })()}
+      {confirmCancel && (
+        <ConfirmDialog
+          open
+          tone="danger"
+          title={tr('Cancel this commitment?')}
+          description={tr('The committed amount goes back to your available balance. You can commit again later.')}
+          facts={[
+            { label: tr('Tier'), value: getTier(confirmCancel.tierId)?.name || confirmCancel.tierId },
+            { label: tr('Amount committed'), value: formatMoney(confirmCancel.amount) }
+          ]}
+          confirmLabel={tr('Yes, cancel it')}
+          cancelLabel={tr('Keep it')}
+          error={confirmCancelError}
+          onConfirm={runCancel}
+          onCancel={() => { setConfirmCancel(null); setConfirmCancelError('') }}
+        />
       )}
     </Layout>
   )

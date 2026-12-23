@@ -8,6 +8,7 @@ import { hasPermission } from '../config/adminTiers.js'
 import { apiRequest } from '../api/client.js'
 import NewRequestModal from './adminCases/NewRequestModal.jsx'
 import { TIER_LABEL, when } from './adminCases/caseKinds.js'
+import { clientPath, casePath } from '../utils/adminLinks.js'
 
 // Stage 42 — Case Resolutions. Permitted admins ASK for a change to solve a support case; a Super Admin approves it.
 //  - Support Admin asks  -> a Super Admin approves (and re-enters their password).
@@ -155,9 +156,9 @@ export default function AdminCases() {
                 <StatusPill a={a} />
               </div>
               <div className="cs-meta">
-                <span>For <Link to={`/admin/users/${a.userId}`}>{a.clientName}</Link> <span className="dz-muted">({a.clientUid})</span></span>
+                <span>For <Link to={clientPath(a.userId, { tab: 'support' })}>{a.clientName}</Link> <span className="dz-muted">({a.clientUid})</span></span>
                 <span>
-                  {a.supportCaseId ? <Link to={`/admin/support?case=${a.supportCaseId}`}><b>{a.caseRef}</b></Link> : <>Case <b>{a.caseRef}</b></>}
+                  {a.supportCaseId ? <Link to={casePath(a.supportCaseId)}><b>{a.caseRef}</b></Link> : <>Case <b>{a.caseRef}</b></>}
                   {a.caseSubject && <span className="dz-muted"> · {a.caseSubject}</span>}
                   {a.closeCase && a.status === 'pending' && <span className="cs-tag">Closes the case when done</span>}
                   {a.result?.caseClosed && <span className="cs-tag cs-ok">Case resolved</span>}

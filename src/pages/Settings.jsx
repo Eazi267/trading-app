@@ -8,27 +8,45 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useSupport } from '../context/SupportContext.jsx'
 import { CURRENCIES, COUNTRY_CURRENCY } from '../config/currencies.js'
 import { CountryField, PhoneFields, splitPhone, joinPhone, dialFor } from '../components/CountryPhoneFields.jsx'
-import { CRYPTO_CHAINS, METHOD_LABELS } from '../config/paymentMethods.js'
+import { CRYPTO_CHAINS, METHOD_LABELS, orderedChains } from '../config/paymentMethods.js'
+import { useSettings } from '../context/SettingsContext.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import TwoFactorPanel from '../components/TwoFactorPanel.jsx'
+import SupportAccessPanel from '../components/SupportAccessPanel.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 
 const METHOD_ICONS = { usdt: Coins, btc: Bitcoin }
 
 export default function Settings() {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
   const { currentUser, updateProfile, changeEmail, changePassword, bindWallet } = useAuth()
   const { createCase } = useSupport()
-  const [ptab, setPtab] = useState('profile') // phone section
+  const [ptab, setPtab] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#support-access' ? 'security' : 'profile')) // phone section
   const [walletMethod, setWalletMethod] = useState('usdt')
-  const [walletChain, setWalletChain] = useState(CRYPTO_CHAINS.usdt[0])
+  const { settings } = useSettings()
+  // Stage 58: networks listed in the order set in Business Settings; the first is pre-selected until the client picks one.
+  const [walletChainPick, setWalletChain] = useState('')
+  const walletChains = orderedChains(walletMethod, settings.depositNetworkOrder) || []
+  const walletChain = walletChains.includes(walletChainPick) ? walletChainPick : (walletChains[0] || '')
   const [walletAddress, setWalletAddress] = useState('')
   const [walletError, setWalletError] = useState('')
   const [unlinkSent, setUnlinkSent] = useState(false)
 
-  async function handleBindWallet() {
+  // Stage 62: binding is a one-time, hard-to-undo step (changing it later needs support), so the button only opens a confirmation
+  // that shows the exact coin, network and address and asks the client to tick that they checked them.
+  const [bindOpen, setBindOpen] = useState(false)
+  const [bindError, setBindError] = useState('')
+  function handleBindWallet() {
+    if (!walletAddress.trim()) return setWalletError(tr('Enter your wallet address first.'))
+    setWalletError('')
+    setBindError('')
+    setBindOpen(true)
+  }
+  async function confirmBindWallet() {
     const result = await bindWallet(walletMethod, CRYPTO_CHAINS[walletMethod] ? walletChain : null, walletAddress)
-    if (result.error) return setWalletError(result.error)
+    if (result.error) return setBindError(result.error)
+    setBindOpen(false)
     setWalletError('')
   }
 
@@ -230,6 +248,7 @@ export default function Settings() {
           </div>
 
           {currentUser.role === 'admin' && <TwoFactorPanel />}
+          {currentUser.role === 'user' && <SupportAccessPanel on={ptab === 'security'} />}
         </div>
 
         <aside className="dz-side st-side">
@@ -264,6 +283,24 @@ export default function Settings() {
                     </div>
                   </div>
                 </div>
+                {currentUser.boundWallet.boundBy === 'support' && (
+                  <div className="support-note" role="note" id="wallet-by-support">
+                    <ShieldAlert size={16} aria-hidden="true" />
+                    <div>
+                      <strong>{tr('Saved by support')}{currentUser.boundWallet.boundByAdminName ? ` (${currentUser.boundWallet.boundByAdminName})` : ''}.</strong>{' '}
+                      {currentUser.boundWallet.disputed
+                        ? tr('This wallet is under review, so withdrawals to it are paused.')
+                        : (currentUser.boundWallet.holdUntil && new Date(currentUser.boundWallet.holdUntil) > new Date()
+                            ? `${tr('Withdrawals to this wallet open on')} ${new Date(currentUser.boundWallet.holdUntil).toLocaleString(lang === 'en' ? undefined : lang, { dateStyle: 'medium', timeStyle: 'short' })}. `
+                            : '')}
+                      {!currentUser.boundWallet.disputed && (
+                        <button type="button" className="sa-report" onClick={() => { setPtab('security'); setTimeout(() => document.getElementById('support-access')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 80) }}>
+                          {tr('Not your address? Report the support visit')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {unlinkSent ? (
                   <p className="st-ok">{tr("Request sent. Support will follow up to verify it's really you before unlinking anything.")}</p>
                 ) : (
@@ -286,7 +323,7 @@ export default function Settings() {
                         key={m}
                         type="button"
                         className={'pg-method' + (walletMethod === m ? ' on' : '')}
-                        onClick={() => { setWalletMethod(m); setWalletChain(CRYPTO_CHAINS[m][0]) }}
+                        onClick={() => { setWalletMethod(m); setWalletChain('') }}
                       >
                         <Icon size={15} /> {METHOD_LABELS[m]}
                       </button>
@@ -294,11 +331,27 @@ export default function Settings() {
                   })}
                 </div>
                 <select className="pg-field u-mb-10" value={walletChain} onChange={(e) => setWalletChain(e.target.value)}>
-                  {CRYPTO_CHAINS[walletMethod].map((chain) => <option key={chain} value={chain}>{chain}</option>)}
+                  {walletChains.map((chain) => <option key={chain} value={chain}>{chain}</option>)}
                 </select>
                 <input className="pg-field u-mb-10" type="text" value={walletAddress} onChange={(e) => setWalletAddress(e.target.value)} placeholder={tr('Wallet address')} />
                 {walletError && <div className="form-error">{walletError}</div>}
                 <button className="btn-primary pg-start-btn" onClick={handleBindWallet}>{tr('Bind wallet')}</button>
+                <ConfirmDialog
+                  open={bindOpen}
+                  title={tr('Bind this withdrawal wallet?')}
+                  description={tr("Every withdrawal will be sent only to this address. Changing it later needs support's help, on purpose.")}
+                  facts={[
+                    { label: tr('Coin'), value: METHOD_LABELS[walletMethod] || walletMethod },
+                    ...(CRYPTO_CHAINS[walletMethod] ? [{ label: tr('Network'), value: walletChain }] : []),
+                    { label: tr('Address'), value: walletAddress.trim(), mono: true }
+                  ]}
+                  warning={tr("Funds sent to a wrong address or the wrong network can't be recovered.")}
+                  checkLabel={tr('I have checked the address and the network are correct.')}
+                  confirmLabel={tr('Yes, bind this wallet')}
+                  error={bindError}
+                  onConfirm={confirmBindWallet}
+                  onCancel={() => { setBindOpen(false); setBindError('') }}
+                />
               </>
             )}
           </div>

@@ -1,96 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ClipboardList, Trash2, UserCog, Receipt, Percent, Gift, Star, Flag, Users2, Search, Zap, Clock, ArrowUpRight, ArrowDownRight, ChevronDown, History, Camera, Settings, LifeBuoy, ShieldCheck, Wallet, Play, RefreshCw, Download } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ClipboardList, UserCog, Search, Clock, ChevronDown, History, RefreshCw, Download, X } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { useAudit } from '../context/AuditContext.jsx'
 import { toCsv, downloadTextFile } from '../utils/csv.js'
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-// Same underscore-to-Title-Case convention as formatType() in
-// Transactions.jsx/TransactionHistory.jsx — kept local rather than
-// imported since audit actions and transaction types are different
-// vocabularies that just happen to follow the same naming style.
-function formatAction(action) {
-  return action
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
-
-// Labels like transactionId / sessionId / approximateCreatedAt read as "Transaction ID" / "Session ID" / "Approximate created at".
-function formatDetailKey(key) {
-  const spaced = key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
-  const words = spaced.split(' ').map((w) => (w === 'id' ? 'ID' : w === 'usd' ? 'USD' : w))
-  const text = words.join(' ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-// Renders an entry's `details` object as short "key: value" chips.
-// Deliberately generic — every action logs a different shape, and
-// this page shouldn't need a new case added every time a new action
-// starts logging. The one exception is `deletedTransaction`, which
-// is a full transaction object and too noisy to show inline; it's
-// summarized instead of dumped.
-function DetailChips({ details }) {
-  if (!details || Object.keys(details).length === 0) return null
-  return (
-    <span className="cl-tags">
-      {Object.entries(details).map(([key, value]) => {
-        if (value === null || value === undefined || value === '') return null
-        const display =
-          key === 'deletedTransaction'
-            ? `${value.type} · $${value.amount}`
-            : Array.isArray(value)
-              ? value.join(', ')
-              : typeof value === 'object'
-                ? JSON.stringify(value)
-                : String(value)
-        return <span key={key} className="dz-chip au-chip">{formatDetailKey(key)}: {display}</span>
-      })}
-    </span>
-  )
-}
-
-const ACTION_ICONS = {
-  transaction_deleted: Trash2,
-  profile_updated: UserCog,
-  fee_charged: Receipt,
-  fee_discount_applied: Percent,
-  tier_changed: Star,
-  vip_unlocked: Star,
-  vip_revoked: Star,
-  flagged_for_review: Flag,
-  demo_clients_generated: Users2,
-  demo_clients_removed: Users2,
-  account_restored: Users2,
-  scenario_applied: Zap,
-  scenario_reset: Clock,
-  session_leverage_changed: Zap,
-  session_duration_changed: Clock,
-  session_position_opened: ArrowUpRight,
-  session_position_closed: ArrowDownRight,
-  deposit_proof_submitted: Camera,
-  signup_bonus_granted: Gift,
-  event_bonus_granted: Gift,
-  deposit_bonus_not_paid: Gift,
-  deposit_bonus_failed: Gift
-}
-// Actions recorded by the server follow a prefix convention, so a
-// prefix match covers new actions without editing this list each time.
-function iconFor(action) {
-  if (ACTION_ICONS[action]) return ACTION_ICONS[action]
-  if (action.startsWith('referral_campaign') || action.startsWith('bonus_event')) return Gift
-  if (action.startsWith('support_')) return LifeBuoy
-  if (action.startsWith('kyc_')) return ShieldCheck
-  if (action.startsWith('wallet_')) return Wallet
-  if (action.startsWith('session_')) return Play
-  if (action.startsWith('admin_') || action.startsWith('user_')) return UserCog
-  if (action === 'settings_updated') return Settings
-  return ClipboardList
-}
+import { AuditEntryRow, formatAction } from '../components/admin/AuditEntry.jsx'
+import { clientPath } from '../utils/adminLinks.js'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -111,6 +26,9 @@ const SORTERS = {
 
 export default function AdminAuditLog() {
   const { fetchAuditLog } = useAudit()
+  // ?client=5 (from a client's Activity tab) shows only that client; the server does the filtering so older entries are included.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const onlyClientId = Number.isInteger(Number(searchParams.get('client'))) && searchParams.get('client') ? Number(searchParams.get('client')) : null
   const [auditLog, setAuditLog] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -125,7 +43,7 @@ export default function AdminAuditLog() {
   // re-check every 30s while this page is open, and on demand via the
   // Refresh button. (Filtering/searching below runs over what's loaded.)
   const load = useCallback(async () => {
-    const result = await fetchAuditLog({ limit: 1000 })
+    const result = await fetchAuditLog({ limit: 1000, targetUserId: onlyClientId ?? undefined })
     if (result.error) {
       setLoadError(result.error)
     } else {
@@ -134,7 +52,7 @@ export default function AdminAuditLog() {
       setHasMore(result.hasMore)
     }
     setLoading(false)
-  }, [fetchAuditLog])
+  }, [fetchAuditLog, onlyClientId])
 
   useEffect(() => {
     load()
@@ -206,6 +124,16 @@ export default function AdminAuditLog() {
 
       {loadError && <div className="form-error u-mb-16">{loadError}</div>}
 
+      {onlyClientId && (
+        <div className="au-only">
+          <span>Showing only <b>{auditLog.find((e) => e.targetUserName)?.targetUserName || 'one client'}</b></span>
+          <span className="sc-actions">
+            <Link to={clientPath(onlyClientId, { tab: 'activity' })} className="dz-btn-o">Back to client</Link>
+            <button type="button" className="dz-btn-o" onClick={() => setSearchParams({})}><X size={12} /> Show everyone</button>
+          </span>
+        </div>
+      )}
+
       <div className="ad-kpis ad-kpis-3">
         <div className="ad-kpi"><span className="ad-kpi-ico"><ClipboardList size={18} /></span><span className="ad-kpi-label">Entries loaded</span><b className="ad-kpi-value">{auditLog.length}</b></div>
         <div className="ad-kpi"><span className="ad-kpi-ico"><Clock size={18} /></span><span className="ad-kpi-label">Last 24 hours</span><b className="ad-kpi-value">{last24}</b></div>
@@ -273,22 +201,5 @@ export default function AdminAuditLog() {
         )}
       </div>
     </Layout>
-  )
-}
-
-function AuditEntryRow({ entry: e }) {
-  const Icon = iconFor(e.action)
-  return (
-    <div className="rf-item au-row">
-      <span className="rf-av"><Icon size={15} /></span>
-      <span className="rf-who">
-        <strong>{formatAction(e.action)}</strong>
-        <span className="dz-muted">
-          {formatDate(e.timestamp)} · By {e.actorName}
-          {e.targetUserName && <> · Client: <Link to={`/admin/users/${e.targetUserId}`} className="ad-link" style={{ color: 'var(--accent-bright)' }}>{e.targetUserName}</Link></>}
-        </span>
-        <DetailChips details={e.details} />
-      </span>
-    </div>
   )
 }

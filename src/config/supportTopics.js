@@ -64,3 +64,18 @@ export const SUPPORT_TOPICS = [
     ]
   }
 ]
+
+// The topics the admin set in Business Settings > Support page; empty means the built-in list above.
+export function activeSupportTopics(settings) {
+  const list = settings?.supportTopics
+  return Array.isArray(list) && list.length > 0 ? list : SUPPORT_TOPICS
+}
+
+// Help-centre answers whose category matches a support topic (by its name or id), so the person can try them
+// before opening a case. The admin links them simply by giving a question the same category as the topic.
+export function faqForTopic(helpQA, topic, max = 4) {
+  const names = new Set([String(topic.label || '').trim().toLowerCase(), String(topic.id || '').toLowerCase()])
+  return (helpQA || [])
+    .filter((q) => !q.hidden && q.category && names.has(String(q.category).trim().toLowerCase()))
+    .slice(0, max)
+}

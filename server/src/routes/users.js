@@ -7,6 +7,7 @@ import { logAudit } from '../utils/auditLog.js'
 import { requireOtp } from '../middleware/otp.js'
 import bcrypt from 'bcryptjs'
 import { sendVerificationCode, sendEmailChangedNotice } from '../utils/accountEmails.js'
+import { assistWalletHoldHours, tellClientWalletBoundBySupport } from '../utils/assistNotices.js'
 
 const router = Router()
 
@@ -91,6 +92,15 @@ router.post('/me/wallet', requireAuth, requireOtp('wallet'), async (req, res) =>
   if (!method || !address?.trim()) return res.status(400).json({ error: 'Choose a method and enter your wallet address.' })
 
   const boundWallet = { method, chain: chain || null, address: address.trim(), boundAt: new Date().toISOString() }
+  // Assist mode (Stage 55): bound by a Super Admin for the client. Withdrawals to an address that SUPPORT chose are held for
+  // ASSIST_WALLET_HOLD_HOURS (default 24, 0 = no wait), so a wrong or dishonest address can be noticed and cancelled first.
+  const assistAdmin = req.viewAs?.mode === 'assist' ? req.viewAs.admin : null
+  if (assistAdmin) {
+    const hold = assistWalletHoldHours()
+    boundWallet.boundBy = 'support'
+    boundWallet.boundByAdminName = assistAdmin.name
+    if (hold > 0) boundWallet.holdUntil = new Date(Date.now() + hold * 3600 * 1000).toISOString()
+  }
   const { rows } = await pool.query('UPDATE users SET bound_wallet = $1 WHERE id = $2 RETURNING *', [JSON.stringify(boundWallet), req.user.id])
 
   await logAudit({
@@ -98,8 +108,9 @@ router.post('/me/wallet', requireAuth, requireOtp('wallet'), async (req, res) =>
     actor: req.user,
     targetUserId: req.user.id,
     targetUserName: req.user.name,
-    details: { method, chain, address: address.trim() }
+    details: { method, chain, address: address.trim(), ...(boundWallet.holdUntil ? { withdrawalsOpenAt: boundWallet.holdUntil } : {}) }
   })
+  if (assistAdmin) await tellClientWalletBoundBySupport(rows[0], boundWallet)
 
   res.json({ user: publicUser(rows[0]) })
 })

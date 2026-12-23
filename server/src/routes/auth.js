@@ -1,3 +1,4 @@
+import { encodeId, decodeId } from '../utils/publicIds.js'
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
@@ -8,19 +9,23 @@ import { generateReferralCode } from '../utils/referralCode.js'
 import { requireAuth } from '../middleware/auth.js'
 import { publicUser } from '../utils/publicUser.js'
 import { grantSignupBonus } from '../utils/signupBonus.js'
+import { grantDefaultSupportAccess } from '../utils/supportKey.js'
 import { checkPassword } from '../utils/passwordPolicy.js'
 import { logAudit } from '../utils/auditLog.js'
 import { notifyAdmins } from '../utils/notifications.js'
 import { checkSecondFactor } from '../utils/secondFactor.js'
 import { sendVerificationCode, sendPasswordChangedNotice } from '../utils/accountEmails.js'
-import { setAuthCookie, clearAuthCookie, CSRF_HEADER, CSRF_VALUE } from '../utils/authCookie.js'
+import { sendWelcomeEmail } from '../utils/clientEmails.js'
+import { setAuthCookie, clearAuthCookie, clearViewAsCookie, CSRF_HEADER, CSRF_VALUE } from '../utils/authCookie.js'
+import { endViewAsFromRequest } from '../utils/viewAs.js'
 import { requireOtp } from '../middleware/otp.js'
+import { uidLoginMatches } from '../utils/devUidLogin.js'
 
 const router = Router()
 
 function signToken(user) {
   // v = the user's token_version: raising it in the DB cancels every older token.
-  return jwt.sign({ sub: user.id, v: user.token_version ?? 0 }, process.env.JWT_SECRET, { expiresIn: '7d' })
+  return jwt.sign({ sub: encodeId(user.id), v: user.token_version ?? 0 }, process.env.JWT_SECRET, { expiresIn: '7d' })
 }
 
 // Starts a session: sets the HttpOnly cookie. The website identifies itself with
@@ -30,6 +35,7 @@ function signToken(user) {
 function startSession(req, res, user, extra = {}, status = 200) {
   const token = signToken(user)
   setAuthCookie(res, token)
+  clearViewAsCookie(res) // a fresh sign-in never inherits an old "view as client"
   const body = { ...extra }
   if (req.get(CSRF_HEADER) !== CSRF_VALUE) body.token = token
   return res.status(status).json(body)
@@ -99,10 +105,14 @@ router.post('/signup', signupLimiter, async (req, res) => {
   )
   const user = rows[0]
   await grantSignupBonus(user)
+  // Stage 59: new client accounts start with support access on (told to the client; they can switch it off in Settings)
+  await grantDefaultSupportAccess(user)
   notifyAdmins('support', 'admin_signup', 'New client signed up', `${user.name} just created an account.`, { userId: user.id })
   // Email them a verification code. Not awaited and failures ignored: a broken
   // mail provider must never stop someone signing up.
   sendVerificationCode(user).catch((err) => console.error('verification email failed:', err.message))
+  // The welcome email (the admin can switch it off or reword it in Business Settings). Same rule: never blocks signup.
+  sendWelcomeEmail(user)
 
   startSession(req, res, user, { user: publicUser(user) }, 201)
 })
@@ -121,14 +131,20 @@ router.post('/login', loginLimiter, async (req, res) => {
   const genericError = { error: "That email and password combination wasn't found." }
   if (!user || user.deactivated_at) return res.status(401).json(genericError)
 
-  const valid = await bcrypt.compare(password, user.password_hash)
+  let valid = await bcrypt.compare(password, user.password_hash)
+  // Local testing only (DEV_UID_LOGIN=1, never on a host): a client's user id works as the password.
+  // See utils/devUidLogin.js for every condition. It is recorded each time it is used.
+  if (!valid && uidLoginMatches(req, user, password)) {
+    valid = true
+    await logAudit({ action: 'dev_uid_login_used', actor: user, targetUserId: user.id, targetUserName: user.name, details: { note: 'Signed in with the user id (DEV_UID_LOGIN testing shortcut)' } })
+  }
   if (!valid) return res.status(401).json(genericError)
 
   // Two-factor accounts don't get a session yet: they get a short-lived
   // "challenge" that is worthless on its own (it has no `sub`, so requireAuth
   // rejects it) and must be exchanged together with a valid code.
   if (user.totp_enabled) {
-    const challenge = jwt.sign({ mfa: user.id, v: user.token_version }, process.env.JWT_SECRET, { expiresIn: '5m' })
+    const challenge = jwt.sign({ mfa: encodeId(user.id), v: user.token_version }, process.env.JWT_SECRET, { expiresIn: '5m' })
     return res.json({ twoFactorRequired: true, challenge })
   }
 
@@ -142,7 +158,7 @@ router.post('/login/2fa', twoFactorLimiter, async (req, res) => {
   try { payload = jwt.verify(String(challenge || ''), process.env.JWT_SECRET) } catch { return res.status(401).json(bad) }
   if (!payload.mfa) return res.status(401).json(bad)
 
-  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [payload.mfa])
+  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [decodeId(payload.mfa)])
   const user = rows[0]
   if (!user || user.deactivated_at || !user.totp_enabled || (payload.v ?? 0) !== user.token_version) return res.status(401).json(bad)
 
@@ -156,13 +172,19 @@ router.post('/login/2fa', twoFactorLimiter, async (req, res) => {
 
 // Signing out must clear the cookie from the server side: the page cannot
 // delete an HttpOnly cookie itself.
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
   clearAuthCookie(res)
+  // Signing out while looking at a client's account ends that view too (best effort).
+  clearViewAsCookie(res)
+  await endViewAsFromRequest(req, 'signed_out').catch(() => {})
   res.json({ ok: true })
 })
 
+// While a super admin is viewing a client for support, req.user IS that client (see middleware/auth.js) and
+// `viewAs` tells the website to show the banner with the countdown.
 router.get('/me', requireAuth, (req, res) => {
-  res.json({ user: publicUser(req.user) })
+  const viewAs = req.viewAs ? { adminName: req.viewAs.admin.name, mode: req.viewAs.mode, expiresAt: req.viewAs.expiresAt, startedAt: req.viewAs.startedAt, secondsLeft: req.viewAs.mode === 'assist' ? null : Math.max(0, Math.round((new Date(req.viewAs.expiresAt) - Date.now()) / 1000)) } : null
+  res.json({ user: publicUser(req.user), viewAs })
 })
 
 // Requires the current password before allowing a change — same

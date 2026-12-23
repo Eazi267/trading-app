@@ -292,6 +292,8 @@ h1, h2, h3,
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-family: inherit;
+  cursor: pointer;
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--accent-bright);
@@ -1266,88 +1268,7 @@ tbody tr:hover td:last-child {
   min-height: 100vh;
 }
 
-.home-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 40px;
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  z-index: 10;
-}
-
-.home-nav-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: var(--fs-xl);
-}
-
-.home-nav-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(150deg, var(--accent-bright), var(--accent-dark));
-  color: #fff;
-}
-
-.home-nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.home-nav-login {
-  color: var(--text-secondary);
-  font-size: var(--fs-md);
-  text-decoration: none;
-}
-
-.home-footer {
-  text-align: center;
-  padding: 70px 40px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.home-footer-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(150deg, var(--accent-bright), var(--accent-dark));
-  color: #fff;
-  margin-bottom: 6px;
-}
-
-.home-footer h2 {
-  font-size: 24px;
-  margin: 0 0 10px;
-}
-
 @media (max-width: 860px) {
-  .home-nav {
-    padding: 14px 16px;
-    flex-wrap: wrap;
-    row-gap: 10px;
-  }
-  .home-nav-actions {
-    gap: 8px;
-  }
-  .home-nav-login {
-    font-size: var(--fs-sm);
-  }
   .responsive-grid-2 {
     grid-template-columns: 1fr;
   }
@@ -1568,7 +1489,7 @@ tbody tr:hover td:last-child {
    looking: a client's own messages are "mine" on their screen, an
    admin's own replies are "mine" on theirs. Computed by the page,
    not hardcoded to a role, so the exact same CSS serves both
-   Support.jsx (client) and AdminSupportInbox.jsx (admin). */
+   Support.jsx (client) and admin/support/InboxTab.jsx (admin). */
 .chat-thread {
   display: flex;
   flex-direction: column;

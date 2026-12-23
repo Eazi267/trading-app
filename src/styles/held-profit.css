@@ -1,0 +1,13 @@
+/* Stage 61: the client's view of profit held above a tier's payout limit (session detail + past-investment rows). */
+.sd-held { display: grid; gap: 6px; margin: 0 0 14px; padding: 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 12%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border)); }
+.sd-held b { font-size: var(--fs-sm); }
+.sd-held p { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+.sd-held p.sd-held-now { color: var(--text); font-weight: 600; font-size: var(--fs-sm); }
+.sd-held.is-released { background: color-mix(in srgb, var(--success) 12%, var(--surface-2)); border-color: color-mix(in srgb, var(--success) 30%, var(--border)); }
+.sd-held-cta { justify-self: start; margin-top: 4px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.sd-held-line { color: var(--warning); font-weight: 600; }
+.sd-held-line.is-released { color: var(--success); }
+
+/* a long value (the payout rule) used to run over its label in the session detail */
+.sd-row b { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.sd-row span { flex: 0 1 auto; max-width: 48%; }

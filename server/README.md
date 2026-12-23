@@ -262,9 +262,11 @@ Tested end-to-end for real: Managed mode turned on, client self-start correctly 
 
 ## What's deliberately different from the frontend's AuthContext.jsx
 - Real bcrypt password hashing, not plaintext in a JS array
-- No UID-as-password login shortcut — that's a real vulnerability
-  once this is a real backend (see the comment at the top of
-  `sql/001_init.sql` for the full reasoning)
+- No UID-as-password login shortcut on a live server — that's a real
+  vulnerability once this is a real backend (see the comment at the top of
+  `sql/001_init.sql` for the full reasoning). There is now an OFF-by-default
+  testing switch for your own computer only: see "Local testing shortcut" at
+  the end of this file.
 - Server-side permission enforcement (`middleware/auth.js`'s
   `requireRole`/`requirePermission`) — this is what actually closes
   the devtools-bypass gap flagged earlier, since a client can edit
@@ -419,19 +421,25 @@ Emailed 6-digit one-time codes, built as a general mechanism (`utils/emailCodes.
 
 ### Sending the emails
 
-Set these on the server:
+Set these on the server (`server/.env`), then restart it:
 
 | Variable | Meaning |
 |---|---|
-| `EMAIL_PROVIDER` | `resend` to really send; `console` prints emails in the server log (default when not in production, for testing only) |
-| `RESEND_API_KEY` | API key from your Resend account |
-| `EMAIL_FROM` | e.g. `Pulse <noreply@yourdomain.com>`; the domain must be verified with the provider (DNS records) |
+| `EMAIL_PROVIDER` | `smtp` (Gmail, Brevo or any mail server), `resend`, or `console` (prints emails in the server log; default when not in production, for testing only) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | for `smtp`: server name, port (587 default; 465 = secure from the start), login and password / app password / SMTP key |
+| `RESEND_API_KEY` | for `resend`: API key from your Resend account |
+| `EMAIL_FROM` | the sender, e.g. `Pulse <noreply@yourdomain.com>`. It must be an address the provider has verified. Admins can change the display name (not the address) in Business Settings -> Email settings |
 
-- **No domain yet:** keep `console` mode while building and testing. In production without a provider nothing is sent and nothing is logged (a log would reveal the codes); the server prints one warning at start. With `REQUIRE_VERIFIED_EMAIL=1` and no provider the server refuses to start in production, because nobody could verify.
-- **A failing mail provider never breaks signup or reset**; the error is only logged.
+- **A half-filled set-up is reported as "not set up"**, and Business Settings -> Email settings lists exactly which variables are missing (names only, never values).
+- **No domain yet:** keep `console` mode while building, or use Gmail with an app password for a real test. In production without a provider nothing is sent and nothing is logged (a log would reveal the codes); the server prints one warning at start. With `REQUIRE_VERIFIED_EMAIL=1` and no provider the server refuses to start in production, because nobody could verify.
+- **A failing mail provider never breaks signup or reset**; the error is only logged. Failed emails an admin sent show their reason (in plain words) on the Sent emails page.
 - The brand name in emails comes from the website's own Settings (editable), falling back to `APP_NAME`.
 
-Not done yet: forcing every admin to use two-factor; confirming withdrawals by emailed code (the mechanism is ready).
+### Email features (Stage 53)
+
+- **Welcome email** on sign-up (admin can reword or switch it off). **Support emails** (received / reply / need more information / resolved, plus a custom support message) sent by staff with the support permission from a client's Contact tab, with a preview first. Deposit / withdrawal confirmations and custom messages work as before, now in one branded frame.
+- **Sent emails** page (admin): every email sent to a client with its text, result, sender and support case. One-time codes are never stored there.
+- Wording, sender name and reply-to are stored in `app_settings` (key `email_config`), NOT in the public settings. All admin endpoints are under `/api/admin/email` (status, test, templates, history, per-client send/preview); every change and every manual send is audited. Migration `037` adds the history columns.
 
 ## Required two-factor for admins, and steadier sessions (Batch 19)
 
@@ -452,3 +460,55 @@ Not done yet: forcing every admin to use two-factor; confirming withdrawals by e
 - `GET /api/admin/email/:userId` returns the last 20 emails sent to that client (automatic and manual, who sent them, and whether they were really sent: `sent`, `logged` = test mode, `skipped` = no provider, `failed`).
 
 All of this needs the email setup from Batch 18 to actually deliver; in test mode emails only appear in the server log, and the website says so.
+
+## Local testing shortcut: sign in with a user id (`DEV_UID_LOGIN`)
+
+Generated demo clients get a random password nobody knows. For testing on your own computer you can switch on a shortcut: type the client's email and, in the PASSWORD box, their user id (the `PU-C-...` id shown on the admin pages).
+
+1. Add `DEV_UID_LOGIN=1` to `server/.env` and restart the server. The server prints a warning at start so you never forget it is on.
+2. Sign in with the client's email and their user id as the password. Capitals, dashes and spaces don't matter.
+3. To switch it off, delete the line (or set `DEV_UID_LOGIN=0`) and restart.
+
+Safety rules (all of them must hold, otherwise the id is refused like any wrong password):
+- It is **off unless you switch it on**, and **the server refuses to start** if it is on while `NODE_ENV=production` or a hosting service (Render, Railway, Fly, Heroku, Cloud Run, Vercel, AWS, Kubernetes) is detected. Never put `DEV_UID_LOGIN` in a host's environment variables.
+- Only **client** accounts: an admin account can never be entered this way.
+- Only when **every address the request passed through is this computer or your home network** (127.x, 10.x, 172.16-31.x, 192.168.x). Your dev server's proxy and a phone on your Wi-Fi are fine; a visitor from the internet, a public tunnel (ngrok, a "public" VS Code port) or a hosting proxy is not. Don't switch it on while sharing a public tunnel anyway.
+- The id replaces the **password only**: two-factor still asks for its code, deactivated accounts are still refused, and the normal login limit still applies.
+- Every use is written to the audit log as `dev_uid_login_used`.
+- Code: `src/utils/devUidLogin.js` (rules), `src/routes/auth.js` (login), `src/index.js` (refuses to start on a host).
+
+## Sign in as this client, view only (Stage 54)
+
+A **Super Admin** can look at a client's account exactly as the client sees it, to help them. It is a *look*, not a login as the client:
+
+- Started from the client's page in the admin area (**Sign in as client**). Needs a reason (5 to 300 characters) and the admin's **own** password. Only accounts with the `manageAdmins` permission can start it; only active **client** accounts can be viewed (never admins).
+- **View only.** While it is on, every request that would change something (anything except GET/HEAD/OPTIONS) is refused with `view_as_read_only`. This is one rule in `middleware/auth.js`, so new features are locked automatically. Money, wallet, password and two-factor changes go through Case Resolutions, which has its own approval.
+- Lasts **30 minutes** (`VIEW_AS_MINUTES` in `utils/viewAs.js`), then stops by itself. A background sweep (`jobs/autoExpiry.js`) closes expired looks and records them.
+- Held in its own cookie (`pulse_view_as`, HttpOnly) that only works together with the admin's own login. Signing out, signing in again, or a changed admin password ends it.
+- Every start, end and refusal is written to the audit log (`view_as_started`, `view_as_ended`, `view_as_denied`) with the admin as the actor and the client as the target. Nothing secret is logged.
+- Table: `view_as_sessions` (migration `038_view_as.sql`). Limit: 15 starts per admin per hour.
+
+## How often the server checks for finished sessions (`SESSION_SWEEP_SECONDS`)
+
+`jobs/autoExpiry.js` looks for trading sessions whose time is up every **5 seconds** by default. Set `SESSION_SWEEP_SECONDS` in `server/.env` (1 to 60) to change it. A session settles at the price the server has *when it notices*, so a longer wait lets a result drift a little further from the price at the exact end time. On an always-on paid server there is no reason to change it; it only helps on a host that bills database activity.
+
+## Assist mode: Super Admin help with the client's standing "Support access" (Stage 55, standing since Stage 56)
+
+For clients who cannot do something themselves or are simply not around (a session ends in the middle of their night, a deposit sent but not recorded, no wish to handle the technical side). The **client** gives the permission once, like binding a wallet:
+
+1. Client: Settings > Security > **Support access** > *Turn on support access* (needs their password). One key per account at a time, shown as a 4-character ID (e.g. `7KQ2`). There is no secret text to hand out. The client can **Reset key** (new ID, old one dead, any open visit ended) or **Turn off** at any moment.
+2. A **Super Admin** (permission `manageAdmins`) opens the client's page > *Sign in as client* > **Assist**, writes a reason the client will see, and types their **own** password. The dialog first asks `GET /api/view-as/assist-status/:userId` and disables Assist when the client has it off.
+3. A red banner shows "Assisting <name>". No countdown. The visit ends with **Finish**, after `ASSIST_IDLE_MINUTES` of silence, when the client resets or turns off support access, or at the 12-hour backstop.
+
+What assist can do (`utils/assistRules.js`, everything else is refused): bind the client's withdrawal wallet, record a deposit, request a withdrawal (always to the client's own bound wallet), attach proof to a request. No emailed code is asked (the client's standing permission is the consent), but:
+- every step is logged under the **admin's** name with `viaAssist` and `onBehalfOf` (`audit_log`), and the key ID is on `assist_started`;
+- what the admin records is stamped `recorded_by_admin_id` and shown to the client everywhere as **Recorded by support**;
+- a **different** admin must approve it (`ASSIST_ALLOW_SELF_APPROVAL=1` switches that off, for testing only);
+- a wallet saved in assist waits `ASSIST_WALLET_HOLD_HOURS` (default 24) before withdrawals to it open;
+- the client is told by notification and email on every visit, with the reason the admin gave, and sees in Settings who used support access last, every visit, the reason, and what support did.
+
+Disputes: the client can dispute one support-recorded request (reason *Support did this without my agreement*; a still-pending one is cancelled) or **report the whole visit** (`POST /api/support-key/disputes`): the visit ends, waiting requests are cancelled, a wallet saved in it is frozen until another admin unbinds it, **support access is switched off**, a support case opens and the admins are notified.
+
+Settings (all optional, in `server/.env`): `SUPPORT_KEY_EXPIRE_DAYS` (0 = stays on until the client turns it off; 1 to 365 = they must renew), `ASSIST_IDLE_MINUTES`, `ASSIST_WALLET_HOLD_HOURS`, `ASSIST_ALLOW_SELF_APPROVAL`.
+Database: run `npm run migrate` (adds `039_assist_mode.sql` and `040_assist_standing.sql`; the second cancels any one-time key made under Stage 55 so consent is never switched on silently).
+Audit actions: `support_key_created`, `support_key_reset`, `support_key_revoked`, `assist_started`, `assist_ended`, `assist_denied`, `deposit_recorded_by_support`, `withdrawal_requested_by_support`, `assist_visit_disputed`.

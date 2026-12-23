@@ -12,8 +12,11 @@ import IdentityVerificationSection from './adminUserDetail/IdentityVerificationS
 import ApplyFeeSection from './adminUserDetail/ApplyFeeSection.jsx'
 import WithdrawalWalletSection from './adminUserDetail/WithdrawalWalletSection.jsx'
 import ClientBalanceSection from './adminUserDetail/ClientBalanceSection.jsx'
+import SupportSection from './adminUserDetail/SupportSection.jsx'
+import ActivitySection from './adminUserDetail/ActivitySection.jsx'
+import AttentionStrip from './adminUserDetail/AttentionStrip.jsx'
 import { useState , useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 
 import ClientEmailPanel from '../components/ClientEmailPanel.jsx'
 import { ArrowLeft, Wrench } from 'lucide-react'
@@ -26,20 +29,12 @@ import { useApp } from '../context/AppContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
+import { useSupport } from '../context/SupportContext.jsx'
+import { apiRequest } from '../api/client.js'
 import { TIERS, getTier } from '../config/tiers.js'
 
 
 import { hasPermission } from '../config/adminTiers.js'
-
-const CD_TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'trading', label: 'Trading' },
-  { id: 'money', label: 'Money & fees' },
-  { id: 'account', label: 'Account & KYC' },
-  { id: 'contact', label: 'Contact' }
-]
-
-
 
 export default function AdminUserDetail() {
   const { id } = useParams()
@@ -58,6 +53,7 @@ export default function AdminUserDetail() {
   const canSupport = hasPermission(currentUser, 'support')
   const canResolve = hasPermission(currentUser, 'resolve') // Stage 42
   const { notify, getNotificationsForUser, refreshSentMessages } = useNotifications()
+  const { getCasesForUser } = useSupport()
 
 // Loads the messages this admin already sent to this client (the "Recently sent" list).
 useEffect(() => { refreshSentMessages(userId) }, [userId])
@@ -99,13 +95,60 @@ useEffect(() => { refreshSentMessages(userId) }, [userId])
   const [messageBody, setMessageBody] = useState('')
   const [messageError, setMessageError] = useState('')
   const [messageSent, setMessageSent] = useState(false)
-  const [tab, setTab] = useState('overview')
+  // The open tab and an opened transaction live in the address (?tab=support, ?tx=52), so other pages can link straight to them.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'trading', label: 'Trading' },
+    { id: 'money', label: 'Money & fees' },
+    ...(canSupport || canResolve ? [{ id: 'support', label: 'Support' }] : []),
+    { id: 'account', label: 'Account & KYC' },
+    { id: 'contact', label: 'Contact' },
+    { id: 'activity', label: 'Activity' }
+  ]
+  const wantedTab = searchParams.get('tab')
+  const tab = tabs.some((t) => t.id === wantedTab) ? wantedTab : 'overview'
+  function goTab(id) {
+    const next = new URLSearchParams(searchParams)
+    if (id === 'overview') next.delete('tab'); else next.set('tab', id)
+    next.delete('tx'); next.delete('fix')
+    setSearchParams(next, { replace: true })
+  }
+  function closeTx() {
+    setViewingTx(null)
+    if (searchParams.get('tx')) { const next = new URLSearchParams(searchParams); next.delete('tx'); setSearchParams(next, { replace: true }) }
+  }
+  const txParam = searchParams.get('tx')
+  const fixParam = searchParams.get('fix')
   const sec = (id) => 'cd-sec' + (tab === id ? '' : ' cd-off')
+
+  // ?tx=52 opens that transaction's detail (a link from the Audit Log, the Support Inbox or the requests list).
+  useEffect(() => {
+    if (!txParam) return
+    const found = transactions.find((x) => String(x.id) === txParam && x.userId === userId)
+    if (found) setViewingTx(found)
+  }, [txParam, transactions, userId])
+
+  // The fixes asked for on this client (Case Resolutions), for the Support tab and the "waiting" strip.
+  const [fixes, setFixes] = useState([])
+  const [fixesLoaded, setFixesLoaded] = useState(false)
+  useEffect(() => { setFixes([]); setFixesLoaded(false) }, [userId])
+  useEffect(() => {
+    if (!canResolve || !userId) return
+    let alive = true
+    apiRequest(`/api/support-actions?userId=${userId}`).then((r) => {
+      if (!alive) return
+      if (r.actions) setFixes(r.actions)
+      setFixesLoaded(true)
+    })
+    return () => { alive = false }
+  }, [userId, canResolve, tab === 'support'])
 
   const targetUser = users.find((u) => u.id === userId)
   const userOrders = orders.filter((o) => o.userId === userId)
   const userTransactions = transactions.filter((t) => t.userId === userId)
   const userSessions = sessions.filter((s) => s.userId === userId)
+  const clientCases = getCasesForUser(userId)
   const ordersShowMore = useShowMore(userOrders.length)
   const transactionsShowMore = useShowMore(userTransactions.length)
   const sessionsShowMore = useShowMore(userSessions.length)
@@ -276,10 +319,20 @@ if (sent.error) {
       </header>
 
       <div className="cd-tabs" role="tablist" aria-label="Client sections">
-        {CD_TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={'cd-tab' + (tab === t.id ? ' on' : '')} onClick={() => setTab(t.id)}>{t.label}</button>
+        {tabs.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={'cd-tab' + (tab === t.id ? ' on' : '')} onClick={() => goTab(t.id)}>{t.label}</button>
         ))}
       </div>
+
+      {tab === 'overview' && (
+        <AttentionStrip onGo={goTab} items={[
+          { key: 'unread', count: canSupport ? clientCases.filter((c) => c.unreadForAdmin).length : 0, one: 'unread support reply', many: 'unread support replies', tab: 'support' },
+          { key: 'cases', count: canSupport ? clientCases.filter((c) => c.status === 'open').length : 0, one: 'open support case', many: 'open support cases', tab: 'support' },
+          { key: 'fixes', count: fixes.filter((a) => a.status === 'pending').length, one: 'fix waiting for approval', many: 'fixes waiting for approval', tab: 'support' },
+          { key: 'tx', count: userTransactions.filter((t) => t.status === 'pending').length, one: 'pending request', many: 'pending requests', tab: 'money' },
+          { key: 'kyc', count: (targetUser.kyc?.status === 'pending' ? 1 : 0) + (targetUser.kycEnhanced?.status === 'pending' ? 1 : 0), one: 'verification to review', many: 'verifications to review', tab: 'account' }
+        ]} />
+      )}
 
       <ClientBalanceSection getBalanceBreakdown={getBalanceBreakdown} sec={sec} settings={settings} targetUser={targetUser} userId={userId} />
 
@@ -309,7 +362,11 @@ if (sent.error) {
 
       <TradingSessionsSection beginAwaitingSession={beginAwaitingSession} cancelAwaitingSession={cancelAwaitingSession} closeSession={closeSession} handleStartSession={handleStartSession} isSessionUnlocked={isSessionUnlocked} newSessionAmount={newSessionAmount} newSessionDuration={newSessionDuration} newSessionTier={newSessionTier} sec={sec} sessionCurrentValue={sessionCurrentValue} sessionError={sessionError} sessionsShowMore={sessionsShowMore} setNewSessionAmount={setNewSessionAmount} setNewSessionDuration={setNewSessionDuration} setNewSessionTier={setNewSessionTier} userSessions={userSessions} />
 
-      <TransactionDetailModal transaction={viewingTx} isAdmin={true} onClose={() => setViewingTx(null)} />
+      <SupportSection sec={sec} userId={userId} cases={clientCases} canSupport={canSupport} canResolve={canResolve} fixes={fixes} fixesLoaded={fixesLoaded} highlightFix={fixParam} />
+
+      <ActivitySection sec={sec} userId={userId} active={tab === 'activity'} />
+
+      <TransactionDetailModal transaction={viewingTx} isAdmin={true} onClose={closeTx} />
     </Layout>
   )
 }

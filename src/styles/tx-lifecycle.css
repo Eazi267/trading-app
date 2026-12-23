@@ -1,0 +1,71 @@
+/* Stage 62: the awaiting proof -> processing -> successful line, the admin's status message, and the admin panels. */
+
+/* ---- small three-dot line (rows, lists, queue cards) ---- */
+.lc { display: grid; gap: 6px; min-width: 0; }
+.lc-line { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 0; min-width: 0; }
+.lc-node { display: flex; align-items: center; gap: 5px; flex: 1 1 0; min-width: 0; font-size: 10.5px; line-height: 1.2; color: var(--text-muted); letter-spacing: .01em; }
+.lc-node:last-child { flex: 0 0 auto; }
+.lc-node:not(:last-child)::after { content: ''; flex: 1 1 8px; min-width: 8px; height: 2px; border-radius: 2px; margin: 0 6px; background: var(--border); }
+.lc-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--border); background: var(--bg, transparent); box-sizing: border-box; }
+.lc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lc-node.done { color: var(--text-secondary); }
+.lc-node.done .lc-dot { background: var(--success); border-color: var(--success); }
+.lc-node.done:not(:last-child)::after { background: var(--success); }
+.lc-node.current { color: var(--text); font-weight: 600; }
+.lc-node.current .lc-dot { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 35%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent); }
+.lc-node.todo .lc-name { opacity: .75; }
+
+/* ---- the admin's status message ---- */
+.lc-note { display: grid; gap: 5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent-bright, #6c8cff) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent-bright, #6c8cff) 22%, transparent); min-width: 0; }
+.lc-note-sm { padding: 5px 8px; gap: 4px; }
+.lc-note-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text); font-weight: 500; }
+.lc-note-sm .lc-note-row { font-size: 11.5px; }
+.lc-note-text { min-width: 0; overflow-wrap: anywhere; }
+.lc-count { flex: 0 0 auto; font-size: 12px; color: var(--accent-bright, #6c8cff); }
+.lc-bar { display: block; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.lc-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--accent-bright, #6c8cff); transition: width .3s ease; }
+.lc-note-time { font-size: 11px; color: var(--text-muted); }
+.bb-step-extra { grid-column: 2 / -1; padding: 2px 0 6px; }
+.bb-step-extra .lc-note { font-weight: 400; }
+
+/* ---- earlier updates (client + admin) ---- */
+.lc-log { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.lc-log summary { cursor: pointer; padding: 6px 0; min-height: 28px; }
+.lc-log ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lc-log li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--border); }
+.lc-log time { color: var(--text-muted); flex: 0 0 auto; }
+
+/* ---- history rows / recent list: the line takes its own full-width row at the bottom of the card ---- */
+.entity-card.has-lc { flex-wrap: wrap !important; row-gap: 10px; }
+.entity-card.has-lc > .lc-full { order: 9; flex: 1 0 100%; min-width: 0; max-width: none; margin: 0; }
+.lc-row { margin-top: 8px; max-width: 360px; }
+
+/* ---- admin panels: status message + mark as sent ---- */
+.sm-panel { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.sm-panel h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.sm-help { margin: 0; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+.sm-now { display: grid; gap: 6px; }
+.sm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sm-chip { appearance: none; border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 999px; padding: 7px 12px; min-height: 32px; font-size: 12px; cursor: pointer; text-align: left; }
+.sm-chip.on { border-color: var(--accent-bright, #6c8cff); background: color-mix(in srgb, var(--accent-bright, #6c8cff) 14%, transparent); }
+.sm-field { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.sm-field input[type=text], .sm-field textarea { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.sm-counter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+.sm-counter input { width: 72px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; text-align: center; }
+.sm-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); min-height: 32px; }
+.sm-check input { width: 18px; height: 18px; flex: 0 0 auto; }
+.sm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sm-err { color: var(--danger); font-size: 12.5px; }
+.sm-ok { color: var(--success); font-size: 12.5px; }
+.sm-sent { display: grid; gap: 4px; font-size: 12.5px; }
+.sm-sent b { font-weight: 600; }
+
+@media (max-width: 480px) {
+  .lc-node { font-size: 10px; }
+  .lc-node:not(:last-child)::after { margin: 0 4px; min-width: 6px; flex-basis: 6px; }
+  .sm-actions .tx-btn, .sm-actions .ny-btn { flex: 1 1 auto; min-height: 44px; }
+  .sm-chip { min-height: 36px; }
+}
+
+/* ---- admin queue card: the line takes its own full-width row under the title and amount ---- */
+.ny-main > .ny-lc { grid-column: 1 / -1; max-width: 560px; }

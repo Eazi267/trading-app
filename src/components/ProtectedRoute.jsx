@@ -31,7 +31,8 @@ export default function ProtectedRoute({ children, requireRole, requirePermissio
     return <Navigate to="/dashboard" replace />
   }
 
-  if (requirePermission && !hasPermission(currentUser, requirePermission)) {
+  // requirePermission can be one name or a list (any one of them is enough, e.g. the Support area).
+  if (requirePermission && ![].concat(requirePermission).some((p) => hasPermission(currentUser, p))) {
     return <Navigate to="/dashboard" replace />
   }
 

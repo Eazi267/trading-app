@@ -16,6 +16,7 @@ export default function PasswordField({ variant = 'default', style, ...inputProp
       onClick={() => setVisible((v) => !v)}
       aria-label={visible ? 'Hide password' : 'Show password'}
       title={visible ? 'Hide password' : 'Show password'}
+      className="pw-eye"
       style={{
         background: 'none',
         border: 'none',

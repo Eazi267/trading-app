@@ -1,5 +1,5 @@
 import { useLanguage } from '../context/LanguageContext.jsx'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
@@ -8,6 +8,10 @@ import { ArrowDownToLine, ArrowUpFromLine, TrendingUp, Receipt, Gift, Percent, R
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getFullTransactionHistory } from '../utils/analytics.js'
+import SupportTag from '../components/SupportTag.jsx'
+import { statusLabel, statusTone, coinLine, dayLabel, lifecycleLine } from '../utils/txView.js'
+import { TxLine } from '../components/TxProgress.jsx'
+import { METHOD_LABELS } from '../config/paymentMethods.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -100,7 +104,10 @@ export default function TransactionHistory() {
           <div className="dz-empty">No {active.label.toLowerCase()} to show.</div>
         ) : (
           <div>
-            {shown.map((t) => {
+            {shown.map((t, idx) => {
+              const day = dayLabel(t.date)
+              const newDay = idx === 0 || day !== dayLabel(shown[idx - 1].date)
+              const coin = coinLine(t, METHOD_LABELS)
               const isCredit = t.type === 'deposit' || t.type === 'session_settlement' || t.type === 'capped_profit_release' || t.type === 'referral_bonus' || t.type === 'signup_bonus' || t.type === 'event_bonus' || ((t.type === 'reversal' || t.type === 'adjustment') && t.details?.direction !== 'debit')
               const isFeePayment = t.type === 'fee_payment'
               const isWaivedFee = t.type === 'fee' && t.feeStatus === 'waived' // Stage 42: cancelled by support, nothing owed
@@ -109,7 +116,9 @@ export default function TransactionHistory() {
                 ? 'entity-card-accent-pending'
                 : isFeePayment || isWaivedFee ? '' : (signedAmount >= 0 ? 'entity-card-accent-profit' : 'entity-card-accent-loss')
               return (
-                <div key={t.id} className={'entity-card ' + accentClass + ' u-cur-pointer'} onClick={() => setViewingTx(t)}>
+                <Fragment key={t.id}>
+                {newDay && <div className="bb-day">{day}</div>}
+                <div className={'entity-card ' + accentClass + ' u-cur-pointer' + (t.status === 'pending' && lifecycleLine(t) ? ' has-lc' : '')} onClick={() => setViewingTx(t)}>
                   <div className="icon-badge"><TypeIcon type={t.type} /></div>
                   <div className="entity-card-body">
                     <div className="entity-card-title">
@@ -122,6 +131,8 @@ export default function TransactionHistory() {
                     </div>
                     <div className="entity-card-meta">
                       <span>{formatDate(t.date)}</span>
+                      {coin && <span className="bb-coin">{coin}</span>}
+                      {t.recordedBySupport && <SupportTag by={t.recordedByAdminName} />}
                       <span>Balance after: {formatMoney(t.runningBalance)}</span>
                       {isFeePayment && t.spilloverAmount > 0 && (
                         <span>{formatMoney(t.amount - t.spilloverAmount)} to Fee Balance, {formatMoney(t.spilloverAmount)} spilled to your balance</span>
@@ -130,6 +141,7 @@ export default function TransactionHistory() {
                       {t.note === tr('Excess from fee payment') && <span>{tr('Excess from fee payment')}</span>}
                     </div>
                   </div>
+                  {t.status === 'pending' && <TxLine t={t} tr={tr} className="lc-full" />}
                   <div className="u-xuh9xj3">
                     <div
                       className={`mono-inline ${t.status === 'approved' && !isFeePayment && !isWaivedFee ? (signedAmount >= 0 ? 'pnl-up' : 'pnl-down') : ''}`}
@@ -137,9 +149,10 @@ export default function TransactionHistory() {
                     >
                       {isFeePayment || isWaivedFee ? formatMoney(t.amount) : t.status === 'approved' ? (signedAmount >= 0 ? '+' : '') + formatMoney(signedAmount) : formatMoney(t.amount)}
                     </div>
-                    <span className={'status-pill status-' + t.status}>{t.status}</span>
+                    <span className={'status-pill bb-status bb-' + statusTone(t) + ' status-' + t.status}><i aria-hidden="true" />{statusLabel(t)}</span>
                   </div>
                 </div>
+                </Fragment>
               )
             })}
           </div>

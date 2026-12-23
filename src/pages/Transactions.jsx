@@ -1,24 +1,27 @@
 import { useLanguage } from '../context/LanguageContext.jsx'
-import { fetchEvidence, forgetEvidence } from '../components/EvidenceImages.jsx'
-import { useState, useEffect } from 'react'
-import CopyButton from '../components/CopyButton.jsx'
-import { PhoneTabs, SwipeCards } from '../components/PhoneKit.jsx'
+import { useState, useEffect, useRef } from 'react'
+import { PhoneTabs } from '../components/PhoneKit.jsx'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
-import { ArrowDownCircle, ArrowUpCircle, Inbox, Check, X, Clock, Hourglass, Wallet, Bitcoin, Landmark, Coins, Camera, ChevronDown, Receipt, ArrowRight, Lock } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, X, Hourglass, Wallet, Bitcoin, Landmark, Coins, Receipt, ArrowRight, Lock } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import PageSkeleton from '../components/PageSkeleton.jsx'
 import ScreenshotUploader from '../components/ScreenshotUploader.jsx'
+import SelectMenu from '../components/SelectMenu.jsx'
 import BonusOffers from '../components/BonusOffers.jsx'
 import TransactionDetailModal from '../components/TransactionDetailModal.jsx'
 import { useApp, getFeeOwedAmount } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
-import { useCountUp } from '../hooks/useCountUp.js'
 import { LARGE_ACCOUNT_THRESHOLD } from '../config/tiers.js'
-import { getPendingRequestsSummary, getDepositWithdrawTrend } from '../utils/adminAnalytics.js'
 import { resolveDisplayCurrency, formatCurrency, CURRENCIES } from '../config/currencies.js'
-import { CRYPTO_CHAINS, METHOD_LABELS } from '../config/paymentMethods.js'
+import { CRYPTO_CHAINS, METHOD_LABELS, orderedChains } from '../config/paymentMethods.js'
+import SupportTag from '../components/SupportTag.jsx'
+import RequestTypeIcon from '../components/RequestTypeIcon.jsx'
+import AdminTransactionsView from './admin/money/AdminTransactionsView.jsx'
+import { statusLabel, statusTone, coinLine, lifecycleLine } from '../utils/txView.js'
+import { TxLine } from '../components/TxProgress.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import { useIdemKey } from '../utils/idemKey.js'
 
 const METHOD_ICONS = { usdt: Coins, btc: Bitcoin, bank: Landmark }
 
@@ -40,276 +43,6 @@ function formatType(type) {
     .join(' ')
 }
 
-function StatCard({ icon: Icon, label, value, formatter, equivalent }) {
-  const animated = useCountUp(value)
-  return (
-    <div className="glass-card hero-stat-card fade-in-up">
-      <div className="hero-stat-icon"><Icon size={17} /></div>
-      <div className="hero-stat-label">{label}</div>
-      <div className="hero-stat-value">{formatter(animated)}</div>
-      {equivalent && <div className="u-fs-11_5_c-text-muted_mt-2">{equivalent}</div>}
-    </div>
-  )
-}
-
-function AdminKpi({ icon: Icon, label, value, formatter, alert }) {
-  const animated = useCountUp(value)
-  return (
-    <div className={'ad-kpi' + (alert ? ' alert' : '')}>
-      <span className="ad-kpi-ico"><Icon size={18} /></span>
-      <span className="ad-kpi-label">{label}</span>
-      <b className="ad-kpi-value">{formatter(animated)}</b>
-    </div>
-  )
-}
-
-function AdminTransactionsView() {
-  const { t: tr } = useLanguage()
-  const { transactions, approveTransaction, rejectTransaction, correctTransactionAmount, isSessionUnlocked } = useApp()
-  const pending = transactions.filter((t) => t.status === 'pending')
-  const resolved = transactions.filter((t) => t.status !== 'pending').slice(0, 15)
-  const summary = getPendingRequestsSummary(transactions)
-  const [trendDays, setTrendDays] = useState(14)
-  const trend = getDepositWithdrawTrend(transactions, trendDays)
-  const [correctingId, setCorrectingId] = useState(null)
-  const [correctionDraft, setCorrectionDraft] = useState({ amount: '', screenshots: [], note: '' })
-  const [correctionError, setCorrectionError] = useState('')
-  const [viewingTx, setViewingTx] = useState(null)
-  const [atab, setAtab] = useState('awaiting') // phone section
-  const [pendingLimit, setPendingLimit] = useState(30)
-  const aon = (id) => ' pk-sec' + (atab === id ? ' on' : '')
-
-  async function startCorrecting(t) {
-    setCorrectingId(t.id)
-    setCorrectionDraft({ amount: t.amount, screenshots: [], note: t.correctionNote || '' })
-    if (t.correctionCount > 0) {
-      const ev = await fetchEvidence(t.id)
-      setCorrectionDraft((d) => (d ? { ...d, screenshots: ev.correction || [] } : d))
-    }
-  }
-
-  async function saveCorrection(id) {
-    const value = parseFloat(correctionDraft.amount)
-    if (!value || value <= 0) return
-    const result = await correctTransactionAmount(id, value, correctionDraft.screenshots, correctionDraft.note)
-    forgetEvidence(id)
-    if (result.error) {
-      setCorrectionError(result.error)
-      return
-    }
-    setCorrectionError('')
-    setCorrectingId(null)
-  }
-
-  return (
-    <>
-      <header className="dz-head">
-        <h1 className="dz-title">{tr('Deposits & Withdrawals')}</h1>
-        <div className="dz-muted">Approve, reject, and analyze every client deposit, withdrawal, and pending profit release.</div>
-      </header>
-
-      <div className="pk-phone-only ad-phone-hero">
-        <div className="ad-ph-k"><Clock size={14} /> Awaiting action</div>
-        <div className="ad-ph-big mono">{pending.length}</div>
-        <div className="ad-ph-sub">requests waiting for your decision</div>
-        <SwipeCards label="Pending totals">
-          <div className="ph-card"><span className="ph-card-k">Pending deposits</span><b className="ph-card-big mono">{formatMoney(summary.deposits.amount)}</b><small>{summary.deposits.count ?? ''} request{summary.deposits.count === 1 ? '' : 's'}</small></div>
-          <div className="ph-card"><span className="ph-card-k">Pending withdrawals</span><b className="ph-card-big mono">{formatMoney(summary.withdrawals.amount)}</b><small>{summary.withdrawals.count ?? ''} request{summary.withdrawals.count === 1 ? '' : 's'}</small></div>
-          <div className="ph-card"><span className="ph-card-k">Pending profit reviews</span><b className="ph-card-big mono">{formatMoney(summary.cappedProfitReleases.amount)}</b><small>{summary.cappedProfitReleases.count ?? ''} review{summary.cappedProfitReleases.count === 1 ? '' : 's'}</small></div>
-        </SwipeCards>
-      </div>
-      <PhoneTabs label="Request sections" value={atab} onChange={setAtab} options={[{ id: 'awaiting', label: 'Awaiting', count: pending.length }, { id: 'resolved', label: 'Resolved' }, { id: 'chart', label: 'Chart' }]} />
-
-      <div className="ad-kpis ad-desktop-only">
-        <AdminKpi icon={ArrowDownCircle} label="Pending deposits" value={summary.deposits.amount} formatter={formatMoney} />
-        <AdminKpi icon={ArrowUpCircle} label="Pending withdrawals" value={summary.withdrawals.amount} formatter={formatMoney} />
-        <AdminKpi icon={Hourglass} label="Pending profit reviews" value={summary.cappedProfitReleases.amount} formatter={formatMoney} />
-        <AdminKpi icon={Clock} label="Total awaiting action" value={pending.length} formatter={(v) => Math.round(v).toString()} alert={pending.length > 0} />
-      </div>
-
-      <div className={'dz-card' + aon('awaiting')}>
-        <div className="dz-card-head">
-          <h3>Awaiting action ({pending.length})</h3>
-        </div>
-        {pending.length === 0 ? (
-          <div className="dz-empty"><Inbox size={20} /><br />Nothing pending right now.</div>
-        ) : (
-          <div className="rf-list">
-            {pending.slice(0, pendingLimit).map((t) => {
-              const isLockedExcess = t.type === 'capped_profit_release' && !isSessionUnlocked(t.sessionId)
-              // fee_payment correction isn't offered here anymore — the
-              // backend deliberately doesn't support it yet (it needs
-              // fee-pool allocation recomputed too; see
-              // server/sql/004_transaction_corrections.sql), so
-              // offering the button would just lead to an error every
-              // time. Deposit only, for now — withdrawal correction
-              // exists server-side too, matching that scope exactly.
-              const canCorrect = (t.type === 'deposit' || t.type === 'withdrawal') && !isLockedExcess
-              const isCorrecting = correctingId === t.id
-              const wasCorrected = t.requestedAmount != null && t.requestedAmount !== t.amount
-              return (
-                <div key={t.id} className="rf-item rq-row rq-pending">
-                  <span className="rf-av">{t.type === 'deposit' ? <ArrowDownCircle size={16} /> : t.type === 'fee_payment' ? <Receipt size={16} /> : <ArrowUpCircle size={16} />}</span>
-                  <span className="rf-who">
-                    <strong>
-                      <Link to={`/admin/users/${t.userId}`} className="ad-link">{t.userName}</Link>
-                      {t.clientConfirmed && <span className="rq-badge">{tr('Awaiting review')}</span>}
-                    </strong>
-                    <span className="dz-muted">
-                      <b className={'rq-type rq-type-' + t.type}>{{ session_settlement: 'Settlement', capped_profit_release: 'Profit release', fee_payment: 'Fee' }[t.type] || formatType(t.type)}</b> · {formatDate(t.date)}
-                      {t.type === 'withdrawal' && t.withdrawalMethod && <> · {METHOD_LABELS[t.withdrawalMethod] || t.withdrawalMethod}{t.withdrawalChain ? ` (${t.withdrawalChain})` : ''}{t.destinationAddress ? ` → ${t.destinationAddress}` : ''}</>}
-                      {(t.type === 'deposit' || t.type === 'fee_payment') && t.depositMethod && <> · via {METHOD_LABELS[t.depositMethod] || t.depositMethod}{t.depositChain ? ` (${t.depositChain})` : ''}{t.depositReference ? ` · ${t.depositReference}` : ''}</>}
-                    </span>
-                    {t.type === 'fee_payment' && (
-                      <span className="dz-muted">{t.spilloverAmount > 0
-                        ? `${formatMoney(t.amount - t.spilloverAmount)} to Fee Balance, ${formatMoney(t.spilloverAmount)} spills over`
-                        : tr('Applied to Fee Balance')}</span>
-                    )}
-                    {t.type === 'deposit' && Array.isArray(t.details?.bonusOffers) && t.details.bonusOffers.length > 0 && (() => {
-                      // The offers saved on the deposit when it was submitted (only eligible ones are saved). The bigger one is paid.
-                      const offers = [...t.details.bonusOffers].sort((x, y) => Number(y.estimatedBonus) - Number(x.estimatedBonus) || (x.kind === 'first_deposit' ? -1 : 1))
-                      const [win, ...rest] = offers
-                      const label = (o) => `${o.kind === 'first_deposit' ? 'First-deposit bonus' : o.name} ${Number(o.percent)}%`
-                      return (
-                        <span className="rq-note">
-                          Bonus on approval: {label(win)}, about {formatMoney(Number(win.estimatedBonus))}, worked out on the amount you confirm.
-                          {rest.length > 0 && ` Also eligible: ${rest.map((o) => `${label(o)} (about ${formatMoney(Number(o.estimatedBonus))})`).join(', ')}. Only the larger is paid.`}
-                        </span>
-                      )
-                    })()}
-                    {isLockedExcess && <span className="rq-note">{tr('Needs a paid unlock fee before release')}</span>}
-                    {wasCorrected && (
-                      <span className="rq-note">
-                        Requested {formatMoney(t.requestedAmount)} → confirmed {formatMoney(t.amount)}
-                        {t.correctionCount > 0 ? ` · ${t.correctionCount} screenshot${t.correctionCount === 1 ? '' : 's'}` : ''}
-                      </span>
-                    )}
-                    {t.clientConfirmed && t.clientProofCount > 0 && (
-                      <span className="rq-proofs">
-                        <button type="button" className="dz-btn-o" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => setViewingTx(t)}>
-                          View {t.clientProofCount} proof screenshot{t.clientProofCount === 1 ? '' : 's'}
-                        </button>
-                      </span>
-                    )}
-                  </span>
-                  <span className="mono rq-amt">{formatMoney(t.amount)}</span>
-                  <span className="rq-actions">
-                    {canCorrect && (
-                      <button type="button" className="dz-btn-o" onClick={() => (isCorrecting ? setCorrectingId(null) : startCorrecting(t))}>
-                        <Camera size={13} /> {wasCorrected ? 'Edit correction' : 'Correct amount'}
-                        <ChevronDown size={12} style={{ transform: isCorrecting ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s var(--ease)' }} />
-                      </button>
-                    )}
-                    {isLockedExcess ? (
-                      <Link to={`/admin/users/${t.userId}`} className="dz-btn-o">Add fee</Link>
-                    ) : (
-                      <button type="button" className="icon-btn rq-ok" onClick={() => approveTransaction(t.id)} aria-label="Approve"><Check size={15} /></button>
-                    )}
-                    <button type="button" className="icon-btn rq-no" onClick={() => rejectTransaction(t.id)} aria-label="Reject"><X size={15} /></button>
-                  </span>
-
-                  {isCorrecting && (
-                    <div className="rq-correct">
-                      <p className="dz-muted st-hint u-mt-0">
-                        Fix this before approving if the client sent more or less than they requested. The amount below is what actually lands on their balance, not what they typed.
-                      </p>
-                      {correctionError && <div className="form-error u-mb-10">{correctionError}</div>}
-                      <div className="st-form">
-                        <label className="st-f">
-                          <span className="pg-label">Actual amount received (USD)</span>
-                          <input className="pg-field" type="number" value={correctionDraft.amount} onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, amount: e.target.value }))} />
-                        </label>
-                        <label className="st-f">
-                          <span className="pg-label">{tr('Note (optional)')}</span>
-                          <input className="pg-field" type="text" value={correctionDraft.note} onChange={(e) => setCorrectionDraft((prev) => ({ ...prev, note: e.target.value }))} placeholder="e.g. network fee deducted" />
-                        </label>
-                      </div>
-                      <ScreenshotUploader
-                        label={tr('Evidence (transaction hash, wallet balance, bank receipt, etc.)')}
-                        images={correctionDraft.screenshots}
-                        onChange={(screenshots) => setCorrectionDraft((prev) => ({ ...prev, screenshots }))}
-                      />
-                      <button type="button" className="btn-primary pg-start-btn" onClick={() => saveCorrection(t.id)}>Save correction</button>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-            {pending.length > pendingLimit && (
-              <button type="button" className="dz-btn dz-btn-o cl-more" onClick={() => setPendingLimit((n) => n + 30)}>Show more ({pending.length - pendingLimit} left)</button>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="dz-grid rq-grid">
-        <div className="dz-main">
-          <div className={'dz-card' + aon('resolved')}>
-            <div className="dz-card-head">
-              <h3>{tr('Recently resolved')}</h3>
-            </div>
-            {resolved.length === 0 ? (
-              <div className="dz-empty">Nothing resolved yet.</div>
-            ) : (
-              <div className="rf-list">
-                {resolved.map((t) => {
-                  const wasCorrected = t.requestedAmount != null && t.requestedAmount !== t.amount
-                  return (
-                    <button key={t.id} type="button" className={'rf-item rq-resolved ' + (t.status === 'approved' ? 'rq-profit' : 'rq-loss')} onClick={() => setViewingTx(t)}>
-                      <span className="rf-av"><RequestTypeIcon type={t.type} /></span>
-                      <span className="rf-who">
-                        <strong>{t.userName} · {formatType(t.type)}</strong>
-                        <span className="dz-muted">{formatMoney(t.amount)}{wasCorrected ? ` (was ${formatMoney(t.requestedAmount)})` : ''}</span>
-                      </span>
-                      <span className={'status-pill status-' + t.status}>{t.status}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <aside className="dz-side">
-          <div className={'dz-card' + aon('chart')}>
-            <div className="dz-card-head"><h3>Deposits vs withdrawals</h3></div>
-            <div className="dz-ranges u-mb-8" role="tablist" aria-label={tr('Range')}>
-              {[7, 14, 30, 60].map((d) => (
-                <button key={d} type="button" role="tab" aria-selected={trendDays === d} className={'dz-range' + (trendDays === d ? ' on' : '')} onClick={() => setTrendDays(d)}>{d}d</button>
-              ))}
-            </div>
-            <div className="ad-legend"><span><i className="u-bg-success" />{tr('Deposits')}</span><span><i className="u-bg-danger" />{tr('Withdrawals')}</span></div>
-            <ResponsiveContainer width="100%" height={210}>
-              <BarChart data={trend} margin={{ top: 6, right: 4, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="2 5" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} interval="preserveStartEnd" minTickGap={26} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10.5, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} width={44} />
-                <Tooltip cursor={{ fill: 'var(--surface-2)', opacity: 0.5 }} contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10 }} formatter={(v) => formatMoney(v)} />
-                <Bar dataKey="deposits" fill="var(--success)" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="withdrawals" fill="var(--danger)" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </aside>
-      </div>
-      <TransactionDetailModal transaction={viewingTx} isAdmin={true} onClose={() => setViewingTx(null)} />
-    </>
-  )
-}
-
-function RequestTypeIcon({ type }) {
-  if (type === 'deposit') return <ArrowDownCircle size={17} />
-  if (type === 'fee_payment') return <Receipt size={17} />
-  return <ArrowUpCircle size={17} />
-}
-
-// The admin writes the deposit details as free text. Pull out the wallet address / account number
-// (the first long unbroken token) so the client can copy exactly that.
-function depositAddressOf(text) {
-  const m = String(text || '').match(/[A-Za-z0-9][A-Za-z0-9._:-]{19,}/)
-  return m ? m[0] : null
-}
-
 export default function Transactions() {
   const { t: tr } = useLanguage()
   const { transactions, addTransaction, payFeeBalance, accountBalance, getOutstandingFees, getBalanceBreakdown } = useApp()
@@ -319,10 +52,12 @@ export default function Transactions() {
   const { settings } = useSettings()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  // Arriving here via "Pay this fee" on the Balance page (?fee=1&amount=X)
-  // means: skip the tab choice (a fee payment IS a deposit), prefill the
-  // amount so nothing needs retyping, and route the submit through
-  // payFeeBalance instead of a plain deposit — see handleSubmit below.
+  // Arriving here via "Pay this fee" on the Balance page (?fee=1)
+  // means: skip the tab choice (a fee payment IS a deposit) and route the
+  // submit through payFeeBalance instead of a plain deposit — see handleSubmit
+  // below. Stage 62: nothing is created or filled in for the client. They choose
+  // the amount (one tap for the full amount owed), pick coin and network, and
+  // confirm in a dialog before any request exists.
   const feeMode = searchParams.get('fee') === '1'
   const tabParam = searchParams.get('tab')
   const [activeTab, setActiveTab] = useState(tabParam === 'withdraw' ? 'withdraw' : 'deposit')
@@ -330,19 +65,31 @@ export default function Transactions() {
   // The phone's quick-actions sheet links here with ?tab=..., even when this page is already open.
   useEffect(() => { if (tabParam === 'withdraw' || tabParam === 'deposit') setActiveTab(tabParam) }, [tabParam])
   const [viewingTx, setViewingTx] = useState(null)
-  const [amount, setAmount] = useState(feeMode ? (searchParams.get('amount') || '') : '')
+  const [amount, setAmount] = useState('')
   const [formError, setFormError] = useState('')
+  const [confirm, setConfirm] = useState(null) // Stage 62: { type, value } while the confirmation dialog is open
+  const [confirmError, setConfirmError] = useState('')
+  // Stage 57: one tap = one request. `busy` blocks a second tap while the first is running; the key makes the server
+  // recognise a repeat (dropped connection, double tap) and answer with the first result instead of creating a second request.
+  const idem = useIdemKey()
+  const busyRef = useRef(false)
+  const [busy, setBusy] = useState(false)
   const defaultCurrency = resolveDisplayCurrency(currentUser, settings.currencyCode)
   const [equivCurrency, setEquivCurrency] = useState(defaultCurrency.code)
   const enabledWithdrawalMethods = Object.entries(settings.withdrawalMethods).filter(([, on]) => on).map(([key]) => key)
   const boundWallet = currentUser.boundWallet
   const [withdrawalMethod, setWithdrawalMethod] = useState(boundWallet?.method || enabledWithdrawalMethods[0] || '')
   const [destinationAddress, setDestinationAddress] = useState('')
-  const [withdrawalChain, setWithdrawalChain] = useState(boundWallet?.chain || CRYPTO_CHAINS[enabledWithdrawalMethods[0]]?.[0] || '')
+  // Stage 58: the network lists follow the order set in Business Settings (BEP20 first unless the admin changed it).
+  // The state only remembers what the client picked; with no pick (or a pick that is not on the list) the first one is used.
+  const [withdrawalChainPick, setWithdrawalChain] = useState(boundWallet?.chain || '')
+  const withdrawalChains = orderedChains(withdrawalMethod, settings.depositNetworkOrder)
+  const withdrawalChain = withdrawalChains ? (withdrawalChains.includes(withdrawalChainPick) ? withdrawalChainPick : withdrawalChains[0]) : ''
   const enabledDepositMethods = Object.entries(settings.depositMethods).filter(([, on]) => on).map(([key]) => key)
   const [depositMethod, setDepositMethod] = useState(enabledDepositMethods[0] || '')
-  const [depositReference, setDepositReference] = useState('')
-  const [depositChain, setDepositChain] = useState(CRYPTO_CHAINS[enabledDepositMethods[0]]?.[0] || '')
+  const [depositChainPick, setDepositChain] = useState('')
+  const depositChains = orderedChains(depositMethod, settings.depositNetworkOrder)
+  const depositChain = depositChains ? (depositChains.includes(depositChainPick) ? depositChainPick : depositChains[0]) : ''
 
   if (currentUser.role === 'admin') {
     return (
@@ -364,38 +111,64 @@ export default function Transactions() {
 
   const feeOwedNow = getOutstandingFees(currentUser.id).reduce((sum, fee) => sum + getFeeOwedAmount(fee), 0)
   function enterFeeMode() {
-    setAmount(feeOwedNow.toFixed(2))
-    setSearchParams({ fee: '1', amount: feeOwedNow.toFixed(2) }, { replace: true })
+    setAmount('')
+    setFormError('')
+    setSearchParams({ fee: '1' }, { replace: true })
   }
 
   function exitFeeMode() {
     setSearchParams({}, { replace: true })
   }
 
-  async function handleSubmit(type) {
+  // Stage 62: pressing the main button never creates anything by itself. It checks the form, then opens a confirmation dialog that
+  // spells out what is about to be requested; only "Confirm" in that dialog creates the request.
+  function handleSubmit(type) {
+    if (busyRef.current) return
     const value = parseFloat(amount)
     if (!value || value <= 0) return setFormError('Enter an amount greater than zero.')
-
-    if (feeMode) {
-      const result = await payFeeBalance(value, { depositMethod, depositReference, depositChain: CRYPTO_CHAINS[depositMethod] ? depositChain : null })
-      if (result?.error) return setFormError(result.error)
-      navigate('/balance')
-      return
-    }
-
-    const min = type === 'deposit' ? settings.depositMin : settings.withdrawalMin
-    const max = type === 'deposit' ? settings.depositMax : settings.withdrawalMax
-    if (min && value < min) return setFormError(`Minimum ${type} is ${formatMoney(min)}.`)
-    if (max && value > max) return setFormError(`Maximum ${type} is ${formatMoney(max)}.`)
-    if (type === 'withdrawal' && withdrawalMethod !== 'bank' && !boundWallet) {
-      return setFormError('Bind a withdrawal wallet in Settings before your first crypto withdrawal.')
+    if (!feeMode) {
+      const min = type === 'deposit' ? settings.depositMin : settings.withdrawalMin
+      const max = type === 'deposit' ? settings.depositMax : settings.withdrawalMax
+      if (min && value < min) return setFormError(`Minimum ${type} is ${formatMoney(min)}.`)
+      if (max && value > max) return setFormError(`Maximum ${type} is ${formatMoney(max)}.`)
+      if (type === 'withdrawal' && withdrawalMethod !== 'bank' && !boundWallet) {
+        return setFormError('Bind a withdrawal wallet in Settings before your first crypto withdrawal.')
+      }
+      if (type === 'withdrawal' && withdrawalMethod === 'bank' && !destinationAddress.trim()) return setFormError('Enter the bank details to send it to.')
     }
     setFormError('')
+    setConfirmError('')
+    setConfirm({ type, value })
+  }
+
+  async function runConfirmed() {
+    if (busyRef.current || !confirm) return
+    busyRef.current = true
+    setBusy(true)
+    try {
+      const err = await submitNow(confirm.type, confirm.value)
+      if (err) setConfirmError(err)
+      else setConfirm(null)
+    } finally { busyRef.current = false; setBusy(false) }
+  }
+
+  // Creates the request. Returns an error message, or nothing when it worked.
+  async function submitNow(type, value) {
+    if (feeMode) {
+      const result = await payFeeBalance(value, { depositMethod, depositChain: CRYPTO_CHAINS[depositMethod] ? depositChain : null, idempotencyKey: idem.keyFor({ fee: 1, value, depositMethod, depositChain }) })
+      if (result?.error) return result.error
+      idem.done()
+      // Stage 60: same next step as a deposit: the screen that shows where to send it and takes the proof.
+      navigate(result?.transaction?.id ? `/deposit-proof/${result.transaction.id}` : '/balance')
+      return undefined
+    }
+
     const result = await addTransaction(
       type,
       value,
       type === 'withdrawal'
         ? {
+            idempotencyKey: idem.keyFor({ type, value, withdrawalMethod, withdrawalChain, destinationAddress }),
             withdrawalMethod,
             // Once bound, the destination is never taken from free-typed
             // input again — it's always exactly the bound address, so a
@@ -405,15 +178,18 @@ export default function Transactions() {
             destinationAddress: withdrawalMethod !== 'bank' && boundWallet ? boundWallet.address : destinationAddress,
             withdrawalChain: withdrawalMethod !== 'bank' && boundWallet ? boundWallet.chain : (CRYPTO_CHAINS[withdrawalMethod] ? withdrawalChain : null)
           }
-        : { depositMethod, depositReference, depositChain: CRYPTO_CHAINS[depositMethod] ? depositChain : null }
+        : { idempotencyKey: idem.keyFor({ type, value, depositMethod, depositChain }), depositMethod, depositChain: CRYPTO_CHAINS[depositMethod] ? depositChain : null }
     )
-    if (result?.error) return setFormError(result.error)
+    if (result?.error) return result.error
+    idem.done()
     if (type === 'deposit' && value >= LARGE_ACCOUNT_THRESHOLD) {
       await flagForReview(currentUser.id)
     }
     setAmount('')
     setDestinationAddress('')
-    setDepositReference('')
+    // Stage 58: a deposit request goes straight to the "add proof of payment" screen for that request.
+    if (type === 'deposit' && result?.transaction?.id) navigate(`/deposit-proof/${result.transaction.id}`)
+    return undefined
   }
 
   function MethodPicker({ methods, selected, onSelect, chain, onChainSelect }) {
@@ -426,7 +202,7 @@ export default function Transactions() {
             <button
               key={m}
               type="button"
-              onClick={() => { onSelect(m); onChainSelect(CRYPTO_CHAINS[m]?.[0] || '') }}
+              onClick={() => { onSelect(m); onChainSelect('') }}
               className={'pg-method' + (isActive ? ' on' : '')}
               aria-pressed={isActive}
             >
@@ -447,7 +223,7 @@ export default function Transactions() {
         <h1 className="dz-title">{tr('Deposit / Withdraw')}</h1>
         <div className="dz-muted u-maxw-720">
           {feeMode
-            ? "Send funds toward your outstanding fee — pick how you're sending it below, same as any other deposit."
+            ? 'Pay your outstanding fee: choose the amount and how you are sending it, confirm, then send it and add your proof.'
             : 'Fund your account or request a payout — every request is reviewed by your account manager before it touches your balance.'}
         </div>
       </header>
@@ -481,6 +257,12 @@ export default function Transactions() {
           )}
 
           <div>
+            {feeMode && feeOwedNow > 0 && (
+              <div className="fee-owed" data-testid="fee-owed">
+                <span>{tr('You owe')} <b className="mono">{formatCurrency(feeOwedNow, 'USD')}</b> {tr('in fees')}</span>
+                <button type="button" className="fee-owed-btn" onClick={() => { setAmount(feeOwedNow.toFixed(2)); setFormError('') }} data-testid="fee-use-full">{tr('Use the full amount')}</button>
+              </div>
+            )}
             <label className="pg-label" htmlFor="tx-amount">{tr('Amount (USD)')}</label>
             <input
               id="tx-amount"
@@ -491,21 +273,17 @@ export default function Transactions() {
               placeholder="0.00"
               className="pg-input pg-input-xl"
             />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <span className="u-fs-12_c-text-muted">
-                {amount && parseFloat(amount) > 0 && equivCurrency !== 'USD'
-                  ? `≈ ${formatCurrency(parseFloat(amount), equivCurrency)}`
-                  : 'Show equivalent in'}
-              </span>
-              <select
-                value={equivCurrency}
-                onChange={(e) => setEquivCurrency(e.target.value)}
-                style={{ padding: '3px 6px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text-muted)', fontSize: 11.5 }}
-              >
-                {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
-            </div>
-            {activeTab === 'deposit' && (settings.depositMin || settings.depositMax) && (
+            {!feeMode && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                <span className="u-fs-12_c-text-muted">
+                  {amount && parseFloat(amount) > 0 && equivCurrency !== 'USD'
+                    ? `≈ ${formatCurrency(parseFloat(amount), equivCurrency)}`
+                    : 'Show equivalent in'}
+                </span>
+                <SelectMenu size="sm" ariaLabel={tr('Show equivalent in')} value={equivCurrency} onChange={setEquivCurrency} options={CURRENCIES.map((c) => ({ value: c.code, label: c.code }))} />
+              </div>
+            )}
+            {activeTab === 'deposit' && !feeMode && (settings.depositMin || settings.depositMax) && (
               <p className="u-fs-11_5_c-text-muted_m-0-0-14">
                 {settings.depositMin ? `Min ${formatMoney(settings.depositMin)}` : ''}{settings.depositMin && settings.depositMax ? ' · ' : ''}{settings.depositMax ? `Max ${formatMoney(settings.depositMax)}` : ''}
               </p>
@@ -542,38 +320,18 @@ export default function Transactions() {
                     </label>
                     <MethodPicker methods={enabledDepositMethods} selected={depositMethod} onSelect={setDepositMethod} chain={depositChain} onChainSelect={setDepositChain} />
                     {CRYPTO_CHAINS[depositMethod] && (
-                      <select
-                        value={depositChain}
-                        onChange={(e) => setDepositChain(e.target.value)}
-                        className="pg-field u-mb-10"
-                      >
-                        {CRYPTO_CHAINS[depositMethod].map((chain) => (
-                          <option key={chain} value={chain}>{chain}</option>
-                        ))}
-                      </select>
-                    )}
-                    {settings.cryptoDepositInfo?.[depositMethod]?.[depositChain] && (
-                      <div className="dep-info">
-                        <div className="dep-info-text">{settings.cryptoDepositInfo[depositMethod][depositChain]}</div>
-                        <div className="dep-info-actions">
-                          <span className="dep-copy"><CopyButton value={depositAddressOf(settings.cryptoDepositInfo[depositMethod][depositChain]) || settings.cryptoDepositInfo[depositMethod][depositChain]} label={tr('Copy address')} size={14} /> {tr('Copy address')}</span>
-                        </div>
+                      <div className="u-mb-10">
+                        <label className="u-x5klzse" id="dep-network-label">{tr('Network')}</label>
+                        <SelectMenu testId="deposit-network" ariaLabel={tr('Network')} value={depositChain} onChange={setDepositChain} options={depositChains.map((chain) => ({ value: chain, label: chain }))} />
                       </div>
                     )}
-                    <input
-                      type="text"
-                      value={depositReference}
-                      onChange={(e) => setDepositReference(e.target.value)}
-                      placeholder={tr('Reference or note (optional)')}
-                      className="pg-field"
-                    />
-                    <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '6px 0 0' }}>
-                      Coordinate the transfer with your account manager — this just records how you sent it.
+                    <p className="dep-next" data-testid="dep-next">
+                      <ArrowRight size={13} aria-hidden="true" /> {feeMode ? tr('Next: you will see where to send the payment, and add your proof.') : tr('Next: you will see where to send the funds, and add your proof.')}
                     </p>
                   </div>
                 )}
-                <button className="btn-primary pg-start-btn" onClick={() => handleSubmit('deposit')}>
-                  <ArrowDownCircle size={16} /> {feeMode ? 'Submit fee payment' : 'Request deposit'}
+                <button className="btn-primary pg-start-btn" disabled={busy} onClick={() => handleSubmit('deposit')}>
+                  <ArrowDownCircle size={16} /> {feeMode ? tr('Pay fee') : 'Request deposit'}
                 </button>
               </>
             ) : (
@@ -588,7 +346,7 @@ export default function Transactions() {
                 )}
                 {hasOutstandingFee && (
                   <p className="u-fs-12_c-accent-bright_m-4-0-14">
-                    You have an outstanding fee. <Link to="/balance" style={{ color: 'inherit', textDecoration: 'underline' }}>Clear it from your Fee Balance</Link> before withdrawing.
+                    You have an outstanding fee. <Link to="/balance?fees=1" style={{ color: 'inherit', textDecoration: 'underline' }}>Clear it from your Fee Balance</Link> before withdrawing.
                   </p>
                 )}
                 {enabledWithdrawalMethods.length > 0 && (
@@ -620,15 +378,9 @@ export default function Transactions() {
                     ) : (
                       <>
                         {CRYPTO_CHAINS[withdrawalMethod] && (
-                          <select
-                            value={withdrawalChain}
-                            onChange={(e) => setWithdrawalChain(e.target.value)}
-                            className="pg-field u-mb-10"
-                          >
-                            {CRYPTO_CHAINS[withdrawalMethod].map((chain) => (
-                              <option key={chain} value={chain}>{chain}</option>
-                            ))}
-                          </select>
+                          <div className="u-mb-10">
+                            <SelectMenu testId="withdrawal-network" ariaLabel={tr('Network')} value={withdrawalChain} onChange={setWithdrawalChain} options={withdrawalChains.map((chain) => ({ value: chain, label: chain }))} />
+                          </div>
                         )}
                         <input
                           type="text"
@@ -646,7 +398,7 @@ export default function Transactions() {
                     )}
                   </div>
                 )}
-                <button className="btn-primary pg-start-btn" onClick={() => handleSubmit('withdrawal')}>
+                <button className="btn-primary pg-start-btn" disabled={busy} onClick={() => handleSubmit('withdrawal')}>
                   <ArrowUpCircle size={16} /> Request withdrawal
                 </button>
               </>
@@ -665,10 +417,21 @@ export default function Transactions() {
           <div className={'dz-card pk-sec' + (ptab === 'request' ? ' on' : '')}>
             <div className="dz-card-head"><h3>{tr('How it works')}</h3></div>
             <ol className="pg-steps">
-              <li><b>1</b><span>{tr('Submit your request here.')}</span></li>
-              <li><b>2</b><span>{activeTab === 'withdraw' && !feeMode ? 'We check your details and wallet.' : 'Send funds as arranged with your account manager.'}</span></li>
-              <li><b>3</b><span>{tr('Your account manager reviews it.')}</span></li>
-              <li><b>4</b><span>{tr('Once approved, your balance updates.')}</span></li>
+              {activeTab === 'withdraw' && !feeMode ? (
+                <>
+                  <li><b>1</b><span>{tr('Submit your request here.')}</span></li>
+                  <li><b>2</b><span>We check your details and wallet.</span></li>
+                  <li><b>3</b><span>{tr('Your account manager reviews it.')}</span></li>
+                  <li><b>4</b><span>{tr('Once approved, your balance updates.')}</span></li>
+                </>
+              ) : (
+                <>
+                  <li><b>1</b><span>{tr('Choose the amount and network here.')}</span></li>
+                  <li><b>2</b><span>{tr('Send the funds to the address on the next screen.')}</span></li>
+                  <li><b>3</b><span>{tr('Add proof: a screenshot or the transaction ID.')}</span></li>
+                  <li><b>4</b><span>{tr('Your account manager reviews it. Your balance updates once it is approved.')}</span></li>
+                </>
+              )}
             </ol>
           </div>
         </aside>
@@ -685,7 +448,7 @@ export default function Transactions() {
                 return (
                   <div
                     key={t.id}
-                    className={'entity-card ' + (t.status !== 'approved' ? 'entity-card-accent-pending' : t.type === 'deposit' ? 'entity-card-accent-profit' : '') + ' u-cur-pointer'}
+                    className={'entity-card ' + (t.status !== 'approved' ? 'entity-card-accent-pending' : t.type === 'deposit' ? 'entity-card-accent-profit' : '') + ' u-cur-pointer' + (t.status === 'pending' && lifecycleLine(t) ? ' has-lc' : '')}
                     onClick={() => setViewingTx(t)}
                   >
                     <div className="icon-badge"><RequestTypeIcon type={t.type} /></div>
@@ -693,8 +456,10 @@ export default function Transactions() {
                       <div className="entity-card-title">{formatType(t.type)}</div>
                       <div className="entity-card-meta">
                         <span>{formatDate(t.date)}</span>
-                        {t.status === 'pending' && t.clientConfirmed && (
-                          <span className="u-c-accent-bright">{tr('Proof submitted — awaiting review')}</span>
+                        {coinLine(t, METHOD_LABELS) && <span className="bb-coin">{coinLine(t, METHOD_LABELS)}</span>}
+                        {t.recordedBySupport && <SupportTag by={t.recordedByAdminName} />}
+                        {t.status === 'pending' && !t.clientConfirmed && (t.type === 'deposit' || t.type === 'fee_payment') && (
+                          <Link className="dpf-rowlink" to={`/deposit-proof/${t.id}`} onClick={(e) => e.stopPropagation()}>{tr('Add proof')}</Link>
                         )}
                         {wasCorrected && (
                           <span className="u-c-accent-bright">
@@ -703,9 +468,10 @@ export default function Transactions() {
                         )}
                       </div>
                     </div>
+                    {t.status === 'pending' && <TxLine t={t} tr={tr} className="lc-full" />}
                     <div className="u-xuh9xj3">
                       <div className="mono-inline" style={{ fontSize: 15 }}>{formatMoney(t.amount)}</div>
-                      <span className={'status-pill status-' + t.status}>{t.status}</span>
+                      <span className={'status-pill bb-status bb-' + statusTone(t) + ' status-' + t.status}><i aria-hidden="true" />{statusLabel(t)}</span>
                     </div>
                   </div>
                 )
@@ -718,6 +484,39 @@ export default function Transactions() {
         </p>
       </div>
       <TransactionDetailModal transaction={viewingTx} isAdmin={false} onClose={() => setViewingTx(null)} />
+      {confirm && (() => {
+        const isWithdrawal = confirm.type === 'withdrawal'
+        const coinName = METHOD_LABELS[isWithdrawal ? withdrawalMethod : depositMethod] || ''
+        const chainName = isWithdrawal
+          ? (withdrawalMethod !== 'bank' && boundWallet ? boundWallet.chain : (CRYPTO_CHAINS[withdrawalMethod] ? withdrawalChain : ''))
+          : (CRYPTO_CHAINS[depositMethod] ? depositChain : '')
+        const coinText = coinName + (chainName ? ' · ' + chainName : '')
+        const address = isWithdrawal ? (withdrawalMethod !== 'bank' && boundWallet ? boundWallet.address : destinationAddress.trim()) : ''
+        const facts = [
+          { label: tr('Amount'), value: formatMoney(confirm.value) },
+          ...(coinText ? [{ label: isWithdrawal ? tr('Payout method') : tr('Sending with'), value: coinText }] : []),
+          ...(address ? [{ label: tr('Sent to'), value: address, mono: true }] : [])
+        ]
+        const typedAddress = isWithdrawal && !(withdrawalMethod !== 'bank' && boundWallet)
+        return (
+          <ConfirmDialog
+            open
+            title={isWithdrawal ? tr('Request this withdrawal?') : feeMode ? tr('Pay this fee?') : tr('Request this deposit?')}
+            description={isWithdrawal
+              ? tr('Your account manager reviews it, sends the payout and confirms it. Your balance changes only once it is confirmed.')
+              : feeMode
+                ? tr('Next you will see where to send the payment and add your proof. Nothing is cleared until your account manager confirms it.')
+                : tr('Next you will see where to send the funds and add your proof. Nothing is credited until your account manager confirms it.')}
+            facts={facts}
+            warning={isWithdrawal && chainName ? tr("Funds sent to the wrong network can't be recovered.") : undefined}
+            checkLabel={typedAddress ? tr('I have checked the address and the network.') : undefined}
+            confirmLabel={isWithdrawal ? tr('Request withdrawal') : feeMode ? tr('Yes, pay this fee') : tr('Yes, request deposit')}
+            error={confirmError}
+            onConfirm={runConfirmed}
+            onCancel={() => { setConfirm(null); setConfirmError('') }}
+          />
+        )
+      })()}
     </Layout>
   )
 }

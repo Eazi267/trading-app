@@ -4,6 +4,7 @@ import { Plus, Minus, Maximize2, Search, ArrowRight } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
 import { apiRequest } from '../api/client.js'
 import { ALL_TIERS } from '../config/tiers.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 const money = (n) => Number(n).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const PALETTE = ['#8b93a7', '#4c8dff', '#2fbf8f', '#e0a526', '#c06bff', '#ff6b6b', '#27c4d6', '#ff9f43']
@@ -221,7 +222,7 @@ export default function AdminReferralNetwork() {
                     <span><small>Referred by</small><b>{nodes.find((m) => m.id === sel.referredBy)?.name || '—'}</b></span>
                   </div>
                 </div>
-                <Link to={`/admin/users/${sel.id}`} className="dz-btn dz-btn-o">Open account <ArrowRight size={13} /></Link>
+                <Link to={clientPath(sel.id)} className="dz-btn dz-btn-o">Open account <ArrowRight size={13} /></Link>
               </div>
             )}
 

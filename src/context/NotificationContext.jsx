@@ -115,9 +115,19 @@ export function NotificationProvider({ children }) {
     await apiRequest(`/api/notifications/${id}/read`, { method: 'POST' })
   }
 
+  // Returns the ids that were unread, so the caller can offer "Undo" (markAsUnread) for a few seconds.
   async function markAllAsRead() {
+    const wasUnread = notifications.filter((n) => !n.read).map((n) => n.id)
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
     await apiRequest('/api/notifications/read-all', { method: 'POST' })
+    return wasUnread
+  }
+
+  // Undo of "mark all as read": puts exactly those messages back to unread.
+  async function markAsUnread(ids) {
+    if (!ids?.length) return
+    setNotifications((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, read: false } : n)))
+    await apiRequest('/api/notifications/unread', { method: 'POST', body: { notificationIds: ids } })
   }
 
   const value = {
@@ -131,7 +141,8 @@ export function NotificationProvider({ children }) {
     getNotificationsForUser,
     getUnreadCount,
     markAsRead,
-    markAllAsRead
+    markAllAsRead,
+    markAsUnread
   }
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>

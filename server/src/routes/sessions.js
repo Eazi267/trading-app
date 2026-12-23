@@ -2,17 +2,21 @@ import { Router } from 'express'
 import { pool } from '../db.js'
 import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
-import { getTier, clampLeverage, clampDuration } from '../config/tiers.js'
+import { getTier, clampLeverage, clampDuration, payoutRuleOf, maxTotalPayout, describePayoutRule } from '../config/tiers.js'
 import { hasPermission } from '../config/adminTiers.js'
 import { getAvailableBalance } from '../utils/balance.js'
 import { getPricesForSession } from '../services/scenarioEngine.js'
-import { positionEquity, sessionCurrentValue, settleSession } from '../utils/sessions.js'
+import { positionEquity, sessionCurrentValue, settleSession, ruleForSession } from '../utils/sessions.js'
 import { notify } from '../utils/notifications.js'
 import { requireOtp } from '../middleware/otp.js'
+import { idempotent } from '../middleware/idempotency.js'
 
 const router = Router()
 
 function publicSession(row, liveValue) {
+  // The most this session can pay out in total (null = no limit), from the rule frozen when it started.
+  const rule = ruleForSession(row)
+  const maxPayout = rule ? maxTotalPayout(rule, row.amount) : null
   return {
     id: row.id,
     userId: row.user_id,
@@ -31,7 +35,9 @@ function publicSession(row, liveValue) {
     rawPnl: row.raw_pnl != null ? Number(row.raw_pnl) : null,
     payout: row.payout != null ? Number(row.payout) : null,
     excessPending: row.excess_pending != null ? Number(row.excess_pending) : null,
-    liveValue: liveValue != null ? Number(liveValue.toFixed(2)) : undefined
+    liveValue: liveValue != null ? Number(liveValue.toFixed(2)) : undefined,
+    maxPayout: maxPayout === Infinity ? null : maxPayout,
+    payoutRule: rule ? describePayoutRule(rule) : null
   }
 }
 
@@ -65,14 +71,11 @@ async function withLiveValueAndPositions(rows) {
 async function loadOwnedOrAdminSession(req, res, requirePerm = 'trade') {
   const { rows } = await pool.query('SELECT * FROM trading_sessions WHERE id = $1', [req.params.id])
   const session = rows[0]
-  if (!session) {
-    res.status(404).json({ error: 'Session not found.' })
-    return null
-  }
-  const isOwner = session.user_id === req.user.id
+  const isOwner = session?.user_id === req.user.id
   const isAdminWithPerm = req.user.role === 'admin' // fine-grained perm checked by caller when needed
-  if (!isOwner && !isAdminWithPerm) {
-    res.status(403).json({ error: 'Not authorized.' })
+  // Someone else's session answers exactly like one that does not exist (Stage 48).
+  if (!session || (!isOwner && !isAdminWithPerm)) {
+    res.status(404).json({ error: 'Session not found.' })
     return null
   }
   return session
@@ -87,7 +90,7 @@ async function loadOwnedOrAdminSession(req, res, requirePerm = 'trade') {
 // goes straight to active) requires the settings table, so Managed
 // mode is deferred here; every session goes straight to 'active' for
 // now — flagged, not silently dropped.
-router.post('/', requireAuth, requireOtp((req) => (!req.body?.targetUserId || req.body.targetUserId === req.user.id ? 'session' : null)), async (req, res) => {
+router.post('/', requireAuth, idempotent(), requireOtp((req) => (!req.body?.targetUserId || req.body.targetUserId === req.user.id ? 'session' : null)), async (req, res) => {
   const { targetUserId, tierId, amount, durationDays } = req.body || {}
   const ownerId = targetUserId || req.user.id
   const isSelfService = ownerId === req.user.id
@@ -116,13 +119,14 @@ router.post('/', requireAuth, requireOtp((req) => (!req.body?.targetUserId || re
   const isManaged = settingsRows[0]?.data?.investmentMode === 'managed' && isSelfService
 
   const resolvedDuration = clampDuration(tierId, durationDays || tier.durationDays)
+  const payoutRule = payoutRuleOf(tier) // frozen onto the session: later tier edits do not change a session already started
   const startedAt = isManaged ? null : new Date()
   const expiresAt = isManaged ? null : new Date(startedAt.getTime() + resolvedDuration * 24 * 60 * 60 * 1000)
 
   const { rows } = await pool.query(
-    `INSERT INTO trading_sessions (user_id, tier_id, amount, cash, leverage, duration_days, status, started_at, expires_at, initiated_by_id)
-     VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-    [ownerId, tierId, numAmount.toFixed(2), clampLeverage(tierId, tier.defaultLeverage), resolvedDuration, isManaged ? 'awaiting_start' : 'active', startedAt, expiresAt, req.user.id]
+    `INSERT INTO trading_sessions (user_id, tier_id, amount, cash, leverage, duration_days, status, started_at, expires_at, initiated_by_id, payout_rule)
+     VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+    [ownerId, tierId, numAmount.toFixed(2), clampLeverage(tierId, tier.defaultLeverage), resolvedDuration, isManaged ? 'awaiting_start' : 'active', startedAt, expiresAt, req.user.id, JSON.stringify(payoutRule)]
   )
   const session = rows[0]
 
@@ -130,7 +134,7 @@ router.post('/', requireAuth, requireOtp((req) => (!req.body?.targetUserId || re
     action: isManaged ? 'session_committed_awaiting_start' : 'session_started',
     actor: req.user,
     targetUserId: ownerId,
-    details: { sessionId: session.id, tierId, amount: numAmount, durationDays: resolvedDuration }
+    details: { sessionId: session.id, tierId, amount: numAmount, durationDays: resolvedDuration, payoutLimit: describePayoutRule(payoutRule) }
   })
   if (isManaged) {
     await notify(

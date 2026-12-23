@@ -11,6 +11,7 @@ import { getClients } from '../config/clients.js'
 import { TIERS, ALL_TIERS, getTier } from '../config/tiers.js'
 import { dedupeSeriesForSymbol, bucketByTime, CANDLE_INTERVALS } from '../utils/priceCharts.js'
 import '../styles/terminal.css'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -641,7 +642,7 @@ export default function AdminTrading() {
                     </div>
                   )}
                   <div className="tm-cards">
-                    <div className="tm-card"><span>Client</span><b style={{ fontFamily: 'inherit' }}><Link to={`/admin/users/${selectedSession.userId}`} style={{ color: 'inherit' }}>{owner?.name || `User #${selectedSession.userId}`}</Link></b></div>
+                    <div className="tm-card"><span>Client</span><b style={{ fontFamily: 'inherit' }}><Link to={clientPath(selectedSession.userId, { tab: 'trading' })} style={{ color: 'inherit' }}>{owner?.name || `User #${selectedSession.userId}`}</Link></b></div>
                     <div className="tm-card"><span>Session cash (uncommitted)</span><b>{formatMoney(selectedSession.cash)}</b></div>
                     <div className="tm-card"><span>Live session value</span><b>{formatMoney(sessionCurrentValue(selectedSession))}</b></div>
                     <div className="tm-card">

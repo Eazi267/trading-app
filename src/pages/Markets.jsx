@@ -6,6 +6,7 @@ import Layout from '../components/Layout.jsx'
 import CandlestickChart from '../components/CandlestickChart.jsx'
 import { useApp, REAL_SYMBOLS } from '../context/AppContext.jsx'
 import { useFavoriteMarkets } from '../hooks/useFavorites.js'
+import { showUndo } from '../components/UndoToast.jsx'
 import { dedupeSeriesForSymbol, bucketByTime, lineByTime, formatClock, niceTicks, CANDLE_INTERVALS, tightDomain } from '../utils/priceCharts.js'
 
 function formatMoney(n) {
@@ -27,7 +28,13 @@ export default function Markets() {
   const [intervalIdx, setIntervalIdx] = useState(0)
   const interval = CANDLE_INTERVALS[intervalIdx]
   const [listFilter, setListFilter] = useState('all')
-  const { favs, toggle: toggleFav } = useFavoriteMarkets()
+  const { favs, toggle } = useFavoriteMarkets()
+  // Removing a star can be undone for a few seconds (a harmless, per-device choice).
+  const toggleFav = (sym) => {
+    const wasFav = favs.includes(sym)
+    toggle(sym)
+    if (wasFav) showUndo(`${tr('Removed from favourites')}: ${sym}`, () => toggle(sym))
+  }
   const sourceOf = (sym) => priceSources?.[sym] || (REAL_SYMBOLS.includes(sym) ? 'live' : 'simulated')
   const isRealSymbol = sourceOf(selectedSymbol) !== 'simulated'
 

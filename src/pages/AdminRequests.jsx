@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getTier } from '../config/tiers.js'
 import { METHOD_LABELS } from '../config/paymentMethods.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -75,13 +76,13 @@ export default function AdminRequests() {
               <div key={'kyc-enhanced-' + u.id} className="entity-card entity-card-accent-pending">
                 <div className="icon-badge"><ShieldCheck size={18} /></div>
                 <div className="entity-card-body">
-                  <div className="entity-card-title"><Link to={`/admin/users/${u.id}`} style={{ color: 'inherit', fontWeight: 600 }}>{u.name}</Link> · Enhanced verification</div>
+                  <div className="entity-card-title"><Link to={clientPath(u.id, { tab: 'account' })} style={{ color: 'inherit', fontWeight: 600 }}>{u.name}</Link> · Enhanced verification</div>
                   <div className="entity-card-meta">
                     <span>Proof of address</span>
                     <span>Submitted {formatDate(u.kycEnhanced.submittedAt)}</span>
                   </div>
                 </div>
-                <Link to={`/admin/users/${u.id}`} className="tx-btn deposit" style={{ padding: '7px 12px', fontSize: 12.5, flex: 'none', textDecoration: 'none' }}>
+                <Link to={clientPath(u.id, { tab: 'account' })} className="tx-btn deposit" style={{ padding: '7px 12px', fontSize: 12.5, flex: 'none', textDecoration: 'none' }}>
                   Review
                 </Link>
               </div>
@@ -90,13 +91,13 @@ export default function AdminRequests() {
               <div key={'kyc-' + u.id} className="entity-card entity-card-accent-pending">
                 <div className="icon-badge"><ShieldCheck size={18} /></div>
                 <div className="entity-card-body">
-                  <div className="entity-card-title"><Link to={`/admin/users/${u.id}`} style={{ color: 'inherit', fontWeight: 600 }}>{u.name}</Link> · Identity verification</div>
+                  <div className="entity-card-title"><Link to={clientPath(u.id, { tab: 'account' })} style={{ color: 'inherit', fontWeight: 600 }}>{u.name}</Link> · Identity verification</div>
                   <div className="entity-card-meta">
                     <span>{u.kyc.documentType === 'passport' ? 'Passport' : 'National ID'}</span>
                     <span>Submitted {formatDate(u.kyc.submittedAt)}</span>
                   </div>
                 </div>
-                <Link to={`/admin/users/${u.id}`} className="tx-btn deposit" style={{ padding: '7px 12px', fontSize: 12.5, flex: 'none', textDecoration: 'none' }}>
+                <Link to={clientPath(u.id, { tab: 'account' })} className="tx-btn deposit" style={{ padding: '7px 12px', fontSize: 12.5, flex: 'none', textDecoration: 'none' }}>
                   Review
                 </Link>
               </div>
@@ -108,7 +109,7 @@ export default function AdminRequests() {
                 <div key={'session-' + s.id} className="entity-card entity-card-accent-pending">
                   <div className="icon-badge"><Lock size={18} /></div>
                   <div className="entity-card-body">
-                    <div className="entity-card-title"><Link to={`/admin/users/${s.userId}`} style={{ color: 'inherit', fontWeight: 600 }}>{owner?.name || 'Client'}</Link> · {tier?.name || s.tierId} · {formatMoney(s.amount)} committed</div>
+                    <div className="entity-card-title"><Link to={clientPath(s.userId, { tab: 'trading' })} style={{ color: 'inherit', fontWeight: 600 }}>{owner?.name || 'Client'}</Link> · {tier?.name || s.tierId} · {formatMoney(s.amount)} committed</div>
                     <div className="entity-card-meta">
                       <span>Committed {formatDate(s.committedAt)}</span>
                       <span>{s.durationDays}-day session once started</span>
@@ -135,7 +136,7 @@ export default function AdminRequests() {
                   <div className="icon-badge">{isLockedExcess ? <Lock size={17} /> : <TypeIcon type={t.type} />}</div>
                   <div className="entity-card-body">
                     <div className="entity-card-title">
-                      <Link to={`/admin/users/${t.userId}`} style={{ color: 'inherit', fontWeight: 600 }}>{t.userName}</Link> · {formatType(t.type)}
+                      <Link to={clientPath(t.userId, { tab: 'money', tx: t.id })} style={{ color: 'inherit', fontWeight: 600 }}>{t.userName}</Link> · {formatType(t.type)}
                     </div>
                     <div className="entity-card-meta">
                       <span>{formatDate(t.date)}</span>
@@ -177,7 +178,7 @@ export default function AdminRequests() {
                       </button>
                     )}
                     {isLockedExcess ? (
-                      <Link to={`/admin/users/${t.userId}`} className="tx-btn" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none' }}>
+                      <Link to={clientPath(t.userId, { tab: 'money' })} className="tx-btn" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none' }}>
                         Add fee
                       </Link>
                     ) : (
@@ -243,7 +244,7 @@ export default function AdminRequests() {
               <div key={t.id} className={'entity-card ' + (t.status === 'approved' ? 'entity-card-accent-profit' : 'entity-card-accent-loss')}>
                 <div className="icon-badge"><TypeIcon type={t.type} /></div>
                 <div className="entity-card-body">
-                  <div className="entity-card-title"><Link to={`/admin/users/${t.userId}`} style={{ color: 'inherit', fontWeight: 600 }}>{t.userName}</Link> · {formatType(t.type)}</div>
+                  <div className="entity-card-title"><Link to={clientPath(t.userId, { tab: 'money', tx: t.id })} style={{ color: 'inherit', fontWeight: 600 }}>{t.userName}</Link> · {formatType(t.type)}</div>
                   <div className="entity-card-meta">
                     <span>{formatMoney(t.amount)}</span>
                   </div>

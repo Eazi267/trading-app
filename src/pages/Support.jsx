@@ -1,12 +1,15 @@
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useEffect, useRef, useState } from 'react'
 import CopyButton from '../components/CopyButton.jsx'
-import { useSearchParams } from 'react-router-dom'
-import { LifeBuoy, Send, Plus, CheckCircle2, RotateCcw, Receipt, ChevronLeft, ChevronRight, ArrowDownCircle, ArrowUpCircle, TrendingUp, Wallet, ShieldCheck, Gift, HelpCircle } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { LifeBuoy, Send, Plus, CheckCircle2, RotateCcw, Receipt, ChevronLeft, ChevronRight, ArrowDownCircle, ArrowUpCircle, TrendingUp, Wallet, ShieldCheck, Gift, HelpCircle, Clock, BookOpen } from 'lucide-react'
 import Layout from '../components/Layout.jsx'
+import FaqItem from '../components/FaqItem.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useSettings } from '../context/SettingsContext.jsx'
 import { useSupport, CASE_CATEGORIES } from '../context/SupportContext.jsx'
-import { SUPPORT_TOPICS } from '../config/supportTopics.js'
+import { activeSupportTopics, faqForTopic } from '../config/supportTopics.js'
+import { effectiveHelpQA } from '../config/helpStandIn.js'
 
 const TOPIC_ICONS = { deposits: ArrowDownCircle, withdrawals: ArrowUpCircle, investments: TrendingUp, balance: Wallet, account: ShieldCheck, referrals: Gift, other: HelpCircle }
 
@@ -17,6 +20,7 @@ function formatTime(iso) {
 export default function Support() {
   const { t: tr } = useLanguage()
   const { currentUser } = useAuth()
+  const { settings } = useSettings()
   const { myCases, createCase, sendCaseMessage, setCaseStatus, markCaseReadByClient } = useSupport()
   const [searchParams] = useSearchParams()
   const [selectedCaseId, setSelectedCaseId] = useState(null)
@@ -26,7 +30,9 @@ export default function Support() {
   const [newBody, setNewBody] = useState('')
   const [topicId, setTopicId] = useState(null) // new-case menu: chosen service
   const [sub, setSub] = useState(null) // new-case menu: chosen problem
-  const topic = SUPPORT_TOPICS.find((t) => t.id === topicId) || null
+  const topics = activeSupportTopics(settings) // set by the admin (Business Settings > Support page)
+  const topic = topics.find((t) => t.id === topicId) || null
+  const quickAnswers = topic && settings.supportSuggestFaq !== false ? faqForTopic(effectiveHelpQA(settings, tr), topic) : []
   const [newError, setNewError] = useState('')
   const [draft, setDraft] = useState('')
   const [replyError, setReplyError] = useState('')
@@ -37,8 +43,8 @@ export default function Support() {
 
   useEffect(() => {
     const caseParam = searchParams.get('case')
-    if (caseParam && myCases.some((c) => String(c.id) === caseParam)) {
-      setSelectedCaseId(Number(caseParam))
+    if (caseParam && myCases.some((c) => c.id === caseParam)) {
+      setSelectedCaseId(caseParam)
     } else if (!selectedCaseId && myCases.length > 0) {
       setSelectedCaseId(myCases[0].id)
     }
@@ -77,8 +83,14 @@ export default function Support() {
     <Layout pageTitle={tr('Support')}>
       <header className="dz-head">
         <h1 className="dz-title">{tr('Support')}</h1>
-        <div className="dz-muted">{tr('Open a case for anything you need help with. Each one is tracked separately, with replies landing here and in your notifications.')}</div>
+        <div className="dz-muted" style={{ whiteSpace: 'pre-line' }}>{settings.supportIntro || tr('Open a case for anything you need help with. Each one is tracked separately, with replies landing here and in your notifications.')}</div>
       </header>
+
+      <div className="sp-info">
+        {settings.supportResponseTime && <span><Clock size={14} /> {tr('Typical reply time')}: {settings.supportResponseTime}</span>}
+        {settings.supportHours && <span><LifeBuoy size={14} /> {tr('Support hours')}: {settings.supportHours}</span>}
+        <Link to="/help"><BookOpen size={14} /> {tr('Browse the Help centre first')}</Link>
+      </div>
 
       <div className={'sp-grid' + (phoneOpen ? ' sp-open' : '')}>
         <div className="dz-card sp-list">
@@ -120,7 +132,7 @@ export default function Support() {
               {!topic ? (
                 <div className="sp-menu">
                   <p className="dz-muted sp-menu-lead">{tr('What do you need help with?')}</p>
-                  {SUPPORT_TOPICS.map((t) => {
+                  {topics.map((t) => {
                     const Icon = TOPIC_ICONS[t.id] || HelpCircle
                     return (
                       <button key={t.id} type="button" className="sp-opt" onClick={() => setTopicId(t.id)}>
@@ -134,6 +146,13 @@ export default function Support() {
               ) : !sub ? (
                 <div className="sp-menu">
                   <button type="button" className="sp-crumb" onClick={() => setTopicId(null)}><ChevronLeft size={15} /> {tr('All topics')}</button>
+                  {quickAnswers.length > 0 && (
+                    <div className="sp-faq">
+                      <p className="sp-faq-lead"><BookOpen size={14} /> {tr('These answers may already solve it')}</p>
+                      {quickAnswers.map((q) => <FaqItem key={q.id} qa={q} />)}
+                      <p className="dz-muted" style={{ margin: '8px 0 0' }}>{tr('Not solved? Pick what is happening below.')}</p>
+                    </div>
+                  )}
                   <p className="dz-muted sp-menu-lead">{topic.label}: what is happening?</p>
                   {topic.subs.map((o) => (
                     <button key={o.id} type="button" className="sp-opt sp-opt-sub" onClick={() => { setSub(o); setNewCategory(o.category || topic.category) }}>

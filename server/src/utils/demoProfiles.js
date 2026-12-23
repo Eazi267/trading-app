@@ -1,4 +1,4 @@
-import { ALL_TIERS } from '../config/tiers.js'
+import { ALL_TIERS, payoutRuleOf, maxProfit } from '../config/tiers.js'
 
 // Builds believable, VARIED demo clients. Everything is written as ordinary
 // records (deposits, withdrawals, sessions, settlements), so every balance on
@@ -115,7 +115,7 @@ export function planDemoClient({ joinedAt, minBalance = 50, maxBalance = 20000 }
   if (wantsSettled && tierNow) {
     const amount = money(Math.min(balance, rnd(tierNow.minDeposit, Math.min(tierNow.maxDeposit, balance))))
     if (amount >= tierNow.minDeposit) {
-      const cap = amount * (tierNow.maxPayoutMultiplier - 1)
+      const cap = maxProfit(payoutRuleOf(tierNow), amount)
       const raw = money(amount * rnd(-0.12, 0.45))
       const payout = money(Math.min(raw, cap))
       const days = tierNow.durationDays

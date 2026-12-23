@@ -13,6 +13,7 @@ import { getTier } from '../config/tiers.js'
 import {
   getPlatformTotals, getClientBalances, getDepositWithdrawTrend, getRecentPlatformActivity
 } from '../utils/adminAnalytics.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -165,7 +166,7 @@ export default function AdminDashboardView() {
             ) : (
               <div className="rf-list">
                 {recentActivity.map((event) => (
-                  <Link key={`${event.kind}-${event.id}`} to={`/admin/users/${event.userId}`} className="rf-item ad-link">
+                  <Link key={`${event.kind}-${event.id}`} to={clientPath(event.userId)} className="rf-item ad-link">
                     <span className="rf-av"><Activity size={15} /></span>
                     <span className="rf-who">
                       <strong>{nameOf(event)}</strong>
@@ -211,7 +212,7 @@ export default function AdminDashboardView() {
             ) : (
               <div className="rf-list">
                 {balances.slice(0, 6).map((b) => (
-                  <Link key={b.user.id} to={`/admin/users/${b.user.id}`} className="rf-item ad-link">
+                  <Link key={b.user.id} to={clientPath(b.user.id)} className="rf-item ad-link">
                     <span className="rf-av">{(b.user.name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</span>
                     <span className="rf-who">
                       <strong>{b.user.name}</strong>

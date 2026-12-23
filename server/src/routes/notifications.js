@@ -28,6 +28,14 @@ router.post('/:id/read', requireAuth, async (req, res) => {
   res.json({ notification: publicNotification(rows[0]) })
 })
 
+// Undo of "mark all as read" (Stage 57): puts the person's OWN listed messages back to unread. Nothing else changes.
+router.post('/unread', requireAuth, async (req, res) => {
+  const ids = Array.isArray(req.body?.notificationIds) ? req.body.notificationIds.filter((n) => typeof n === 'string' && n.length > 0 && n.length < 80).slice(0, 500) : []
+  if (!ids.length) return res.status(400).json({ error: 'Nothing to mark.' })
+  await pool.query('UPDATE notifications SET read = false WHERE user_id = $1 AND id = ANY($2::text[])', [req.user.id, ids])
+  res.json({ ok: true })
+})
+
 router.post('/read-all', requireAuth, async (req, res) => {
   await pool.query('UPDATE notifications SET read = true WHERE user_id = $1 AND read = false', [req.user.id])
   res.json({ ok: true })

@@ -3,7 +3,7 @@ import { pool } from '../db.js'
 import { requireAuth, requireRole, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 import { setControl, requireAdmin2faOn, forcedByServer, autoTransactionEmailsOn, OTP_OPERATIONS, otpSnapshot } from '../utils/appControls.js'
-import { emailMode, sendMail } from '../utils/mailer.js'
+import { emailMode, emailSetupInfo } from '../utils/mailer.js'
 
 // Super-admin switches shown on the Admin Accounts page.
 const router = Router()
@@ -19,7 +19,9 @@ async function snapshot(user) {
     autoTransactionEmails: autoTransactionEmailsOn(),
     otp: otpSnapshot(),
     otpLabels: Object.fromEntries(Object.entries(OTP_OPERATIONS).map(([k, v]) => [k, v.label])),
-    emailMode: emailMode() // 'resend' = real delivery, 'console' = test mode, 'none' = not configured
+    emailMode: emailMode(), // 'smtp' or 'resend' = real delivery, 'console' = test mode, 'none' = not configured
+    emailDelivers: emailMode() === 'smtp' || emailMode() === 'resend',
+    emailSetup: emailSetupInfo() // which settings are still missing (names only, never values)
   }
 }
 
@@ -46,15 +48,7 @@ router.put('/auto-emails', requirePermission('manageSettings'), async (req, res)
   res.json(await snapshot(req.user))
 })
 
-// "Send me a test email": proves the email provider is set up, without touching any client.
-router.post('/test-email', requirePermission('manageSettings'), async (req, res) => {
-  try {
-    const r = await sendMail({ to: req.user.email, subject: 'Test email from your platform', text: 'If you can read this, email sending works.\n', html: '<p>If you can read this, email sending works.</p>' })
-    res.json({ mode: r.mode, delivered: !!r.delivered, to: req.user.email })
-  } catch (err) {
-    res.status(502).json({ error: `The email provider refused it: ${err.message}` })
-  }
-})
+// ("Send me a test email" lives with the other email tools: POST /api/admin/email/test.)
 
 // Turn the emailed confirmation code on/off for one client action.
 router.put('/otp', requirePermission('manageSettings'), async (req, res) => {

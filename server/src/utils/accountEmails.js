@@ -83,3 +83,26 @@ export async function sendEmailChangedNotice(oldEmail, name, newEmail) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 }
+
+// Stage 55: security notices about support access to an account. Sent whatever the "automatic emails" switch says,
+// like the other account-security emails (password changed, email changed).
+export async function sendSupportAccessNotice(user, kind, info = {}) {
+  const brand = await brandName()
+  const who = info.adminName || 'A support administrator'
+  let subject, body
+  if (kind === 'started') {
+    subject = `${brand}: support opened your account`
+    body = `${who} from ${brand} support just opened your account because support access is switched on (key ${info.keyEnding || ''}). Reason given: "${info.reason || 'not given'}". While helping you they can only bind your withdrawal wallet, record a deposit, request a withdrawal or add payment proof; everything is logged under their name and marked "Recorded by support" in your history. You can review every visit, report one, reset the key or turn support access off in Settings, Support access. If this is not expected, turn it off there and contact support.`
+  } else if (kind === 'wallet') {
+    subject = `${brand}: a withdrawal wallet was saved on your account`
+    const wait = info.holdUntil ? ` As a safety wait, withdrawals to this address open on ${new Date(info.holdUntil).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''
+    body = `${who} saved a withdrawal wallet (${info.method ? String(info.method).toUpperCase() : 'wallet'}${info.chain ? ' on ' + info.chain : ''}, ending ${info.endsWith || '…'}) on your account while helping you.${wait} If this is not the address you gave them, contact support immediately.`
+  } else return false
+  await sendMailSafe({
+    to: user.email,
+    subject,
+    text: `Hi ${user.name},\n\n${body}\n`,
+    html: `<p>Hi ${escapeHtml(user.name)},</p><p>${escapeHtml(body)}</p>`
+  })
+  return true
+}

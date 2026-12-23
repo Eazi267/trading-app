@@ -4,7 +4,10 @@ import { requireAuth, requirePermission } from '../middleware/auth.js'
 import { logAudit } from '../utils/auditLog.js'
 import { MAX_SIGNUP_BONUS } from '../utils/signupBonus.js'
 import { checkFirstDepositConfig } from '../utils/depositBonuses.js'
-import { ALL_TIERS, DEFAULT_TIERS, DEFAULT_VIP_TIERS, normalizeTierLists, packTiersForStorage, setTierConfig } from '../config/tiers.js'
+import { checkHelpSettings } from '../utils/helpContent.js'
+import { checkFrontPageSettings } from '../utils/frontPageContent.js'
+import { checkNetworkOrder } from '../utils/networkOrder.js'
+import { ALL_TIERS, DEFAULT_TIERS, DEFAULT_VIP_TIERS, normalizeTierLists, packTiersForStorage, setTierConfig, payoutRuleOf, describePayoutRule } from '../config/tiers.js'
 
 const router = Router()
 
@@ -36,6 +39,30 @@ router.put('/', requireAuth, requirePermission('manageSettings'), async (req, re
     const letters = String(updates.idPrefix || '').trim().toUpperCase()
     if (!/^[A-Z]{2,4}$/.test(letters)) return res.status(400).json({ error: 'The ID prefix must be 2 to 4 letters (A to Z), for example PM.' })
     updates.idPrefix = letters
+  }
+
+  // Help centre (FAQ) and Support page texts — sizes limited, ids made safe, shape rebuilt from known fields.
+  {
+    const checked = checkHelpSettings(updates)
+    if (checked.error) return res.status(400).json({ error: checked.error })
+  }
+
+  // Front page and Login / Sign up side-panel wording (Stage 51): same idea — limited sizes, known fields only.
+  {
+    const checked = checkFrontPageSettings(updates)
+    if (checked.error) return res.status(400).json({ error: checked.error })
+  }
+
+  // Whether NEW client accounts start with support access switched on (Stage 59). Only true / false.
+  if ('supportAccessDefaultOn' in updates && typeof updates.supportAccessDefaultOn !== 'boolean') {
+    return res.status(400).json({ error: 'The support access default must be on or off.' })
+  }
+
+  // Order of the crypto networks in the client pickers (Stage 58): a small list of names per coin, cleaned before it is stored.
+  if ('depositNetworkOrder' in updates) {
+    const checked = checkNetworkOrder(updates.depositNetworkOrder)
+    if (checked.error) return res.status(400).json({ error: checked.error })
+    updates.depositNetworkOrder = checked.value
   }
 
   // Site colour scheme: three small choices from which the whole palette is built. Anything that is not
@@ -113,6 +140,17 @@ router.put('/', requireAuth, requirePermission('manageSettings'), async (req, re
     if ('vipTiers' in updates) updates.vipTiers = packTiersForStorage(checkedTiers.vipTiers)
   }
 
+  // Payout limit changes are money rules: say exactly what changed (old -> new) in the audit log, per tier, as plain text lines.
+  const payoutRuleChanges = []
+  if (checkedTiers) {
+    const before = new Map(ALL_TIERS.map((t) => [t.id, describePayoutRule(payoutRuleOf(t))]))
+    for (const t of [...checkedTiers.tiers, ...checkedTiers.vipTiers]) {
+      const now = describePayoutRule(payoutRuleOf(t))
+      if (!before.has(t.id)) payoutRuleChanges.push(`${t.name}: new tier, limit ${now}`)
+      else if (before.get(t.id) !== now) payoutRuleChanges.push(`${t.name}: ${before.get(t.id)} -> ${now}`)
+    }
+  }
+
   const merged = { ...currentData, ...updates }
   const { rows } = await pool.query(
     'UPDATE settings SET data = $1, updated_at = now() WHERE id = 1 RETURNING data',
@@ -123,7 +161,7 @@ router.put('/', requireAuth, requirePermission('manageSettings'), async (req, re
   await logAudit({
     action: 'settings_updated',
     actor: req.user,
-    details: { changedKeys }
+    details: { changedKeys, ...(payoutRuleChanges.length ? { payoutRuleChanges } : {}) }
   })
 
   res.json({ settings: rows[0].data })

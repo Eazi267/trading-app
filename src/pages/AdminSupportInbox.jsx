@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { hasPermission } from '../config/adminTiers.js'
 import { apiRequest } from '../api/client.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { clientPath, fixesPath } from '../utils/adminLinks.js'
 
 function formatTime(iso) {
   return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -158,7 +159,7 @@ export default function AdminSupportInbox() {
                     <div className="dz-muted">{selected.subject} · {selected.ref || `Case #${selected.id}`} · {CASE_CATEGORIES[selected.category]}</div>
                   </div>
                   <div className="ib-head-actions">
-                    {canResolve && <button type="button" className="dz-btn-o" onClick={() => navigate(`/admin/cases?client=${selected.userId}&case=${selected.id}`)}><Wrench size={13} /> Request a fix</button>}
+                    {canResolve && <button type="button" className="dz-btn-o" onClick={() => navigate(fixesPath({ clientId: selected.userId, caseId: selected.id }))}><Wrench size={13} /> Request a fix</button>}
                     <button className="dz-btn-o" onClick={() => setCaseStatus(selected.id, selected.status === 'resolved' ? 'open' : 'resolved')}>
                       {selected.status === 'resolved' ? <><RotateCcw size={13} /> Reopen</> : <><CheckCircle2 size={13} /> Resolve</>}
                     </button>
@@ -177,10 +178,10 @@ export default function AdminSupportInbox() {
                 )}
 
                 <div className="ib-links">
-                  <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link">Open client</Link>
+                  <Link to={clientPath(selected.userId, { tab: 'support' })} className="dz-chip ad-link">Open client</Link>
                   {selected.relatedTransactionId && (
                     <>
-                      <Link to={`/admin/users/${selected.userId}`} className="dz-chip ad-link"><Receipt size={11} /> Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}</Link>
+                      <Link to={clientPath(selected.userId, { tab: 'money', tx: selected.relatedTransactionId })} className="dz-chip ad-link"><Receipt size={11} /> Transaction {selected.relatedTransactionRef || `#${selected.relatedTransactionId}`}</Link>
                       {selected.relatedTransactionRef && <CopyButton value={selected.relatedTransactionRef} label="Copy transaction ID" size={12} />}
                     </>
                   )}

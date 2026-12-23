@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { apiRequest, getToken, setToken } from '../api/client.js'
+import { clientPath } from '../utils/adminLinks.js'
 
 const AuthContext = createContext(null)
 
@@ -13,6 +14,10 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
   const [users, setUsers] = useState([])
+  // "Sign in as this client" (Stage 54): set while a super admin is looking at a client's account. It holds the
+  // admin's name and a deadline measured on THIS device's clock (the server tells us how many seconds are left,
+  // so a wrong clock on the computer cannot make the countdown lie).
+  const [viewAs, setViewAs] = useState(null)
   // Distinguishes "we haven't checked yet" from "checked, nobody's
   // logged in" — ProtectedRoute needs this so it doesn't redirect to
   // /login for a split second on every page load while the session
@@ -39,6 +44,7 @@ export function AuthProvider({ children }) {
       const result = await apiRequest('/api/auth/me')
       if (result.user) {
         setCurrentUser(result.user)
+        if (result.viewAs) setViewAs({ adminName: result.viewAs.adminName, mode: result.viewAs.mode || 'view', endsAt: result.viewAs.mode === 'assist' ? null : Date.now() + Math.max(0, Number(result.viewAs.secondsLeft) || 0) * 1000 })
         if (result.user.role === 'admin') refreshUsers()
       } else if (result.status === 401) {
         // Only a real "you are not logged in" answer ends the session. A network
@@ -89,6 +95,31 @@ export function AuthProvider({ children }) {
     setToken(null)
     setCurrentUser(null)
     setUsers([])
+    setViewAs(null)
+  }
+
+  // Super admin only (the server checks it again). Opens a 30-minute VIEW-ONLY look at a client's account.
+  // A full page load (not a router jump) so every screen starts fresh as that client, with nothing of the admin's left in memory.
+  async function startViewAs(userId, reason, password) {
+    const result = await apiRequest('/api/view-as/start', { method: 'POST', body: { userId, reason, password } })
+    if (result.error) return { error: result.error }
+    window.location.assign('/dashboard')
+    return { ok: true }
+  }
+
+  // Stage 55/56: assist mode, allowed only while the CLIENT has switched support access on in Settings. Same full reload as above.
+  async function startAssist(userId, reason, password) {
+    const result = await apiRequest('/api/view-as/assist', { method: 'POST', body: { userId, reason, password } })
+    if (result.error) return { error: result.error }
+    window.location.assign('/dashboard')
+    return { ok: true }
+  }
+
+  // Ends the look and goes back to the client's page in the admin area (or the admin home if that is unknown).
+  async function exitViewAs(fallbackUserId) {
+    const result = await apiRequest('/api/view-as/exit', { method: 'POST' })
+    const back = result.returnTo?.userId || fallbackUserId
+    window.location.assign(back ? clientPath(back) : '/admin')
   }
 
   async function updateProfile(updates) {
@@ -247,7 +278,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      currentUser, users, loading, refreshUsers,
+      currentUser, users, loading, refreshUsers, viewAs, startViewAs, startAssist, exitViewAs,
       login, completeTwoFactor, signup, logout, updateProfile, changeEmail, changePassword, getReferrals,
       setUserTier, setClientVip, flagForReview, getFlaggedUsers,
       generateDemoClients, removeDemoClients,

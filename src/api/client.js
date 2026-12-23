@@ -1,6 +1,11 @@
 // Where the API lives. Local development: http://localhost:4000 (the default).
 // When the SERVER also serves the website (SERVE_FRONTEND=1) build with
 // VITE_API_URL=same-origin so requests go to the same address as the page.
+// If the website and the API live on DIFFERENT addresses (for example two Railway services), build with
+// VITE_API_URL=https://your-api-address and set the server's CORS_ORIGIN to the website's address.
+// Visitors only ever see "can't reach the server" when the API does not answer at all (server down or
+// restarting, wrong VITE_API_URL, CORS_ORIGIN not matching the site, an http API called from an https site,
+// or the visitor being offline) — see HOWTO-stage49.md.
 const RAW_API_URL = import.meta.env.VITE_API_URL
 
 // A "localhost" API address only works on the computer itself. When the site is opened
@@ -58,9 +63,11 @@ export function setToken(token) {
 let otpHandler = null
 export function setOtpHandler(fn) { otpHandler = fn }
 
-async function sendOnce(path, method, body, otp) {
+async function sendOnce(path, method, body, otp, idempotencyKey) {
   const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'pulse' }
   if (otp) headers['X-Otp-Code'] = otp
+  // Stage 57: the same key on a repeat tells the server "this is the same request, do not do it twice".
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   let response
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -79,14 +86,44 @@ async function sendOnce(path, method, body, otp) {
   } catch {
     // No JSON body (e.g. a 204): fine for some endpoints, handled below.
   }
-  return { response, data }
+  // The API only ever answers with JSON. A web page (HTML) means the request did not reach the API:
+  // the site is pointing at the wrong address, or a proxy in front of the server is showing its own error page.
+  const htmlInstead = data === null && /text\/html/i.test(response.headers.get('content-type') || '')
+  return { response, data, htmlInstead }
 }
 
-export async function apiRequest(path, { method = 'GET', body } = {}) {
+// What a person sees when the server never answered. Plain words, and no instructions that only the site owner
+// could follow (a client cannot "start the backend"). Developers get the technical hint while building locally.
+function unreachableMessage() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'You seem to be offline. Check your internet connection and try again.'
+  }
+  if (import.meta.env.DEV) {
+    return "Can't reach the server. Start the backend (npm run dev in the server folder) and check that CORS_ORIGIN matches this page's address."
+  }
+  return "We can't reach the server right now. Please try again in a moment."
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export async function apiRequest(path, { method = 'GET', body, idempotencyKey } = {}) {
   let otp = null
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const { response, data, network } = await sendOnce(path, method, body, otp)
-    if (network) return { error: "Can't reach the server. Check your connection and that the backend is running.", status: 0 }
+    let result = await sendOnce(path, method, body, otp, idempotencyKey)
+    // A reading request (GET) is safe to repeat, so one quiet second try covers a brief network blip or a
+    // server restart. Anything that changes data is never repeated automatically (it could happen twice).
+    if (result.network && method === 'GET') {
+      await wait(700)
+      result = await sendOnce(path, method, body, otp, idempotencyKey)
+    }
+    const { response, data, network, htmlInstead } = result
+    if (network) {
+      if (import.meta.env.DEV || attempt === 0) console.warn(`[pulse] No answer from the API at "${API_URL || window.location.origin}" for ${method} ${path}.`)
+      return { error: unreachableMessage(), status: 0, network: true }
+    }
+    if (htmlInstead) {
+      return { error: "We can't reach the server right now. Please try again in a moment.", status: response.status || 0, network: true, misconfigured: response.ok }
+    }
     if (response.ok) return data || {}
     if (response.status === 403 && data?.otpRequired && otpHandler) {
       const typed = await otpHandler({ operation: data.operation, message: data.error, wrongCode: !!data.wrongCode })

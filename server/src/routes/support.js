@@ -60,13 +60,10 @@ async function withMessages(caseRows) {
 async function loadAuthorizedCase(req, res) {
   const { rows } = await pool.query('SELECT sc.*, (SELECT t.ref FROM transactions t WHERE t.id = sc.related_transaction_id) AS related_transaction_ref FROM support_cases sc WHERE sc.id = $1', [req.params.id])
   const supportCase = rows[0]
-  if (!supportCase) {
+  const isOwner = supportCase?.user_id === req.user.id
+  // Someone else's case answers exactly like one that does not exist (Stage 48).
+  if (!supportCase || (!isOwner && req.user.role !== 'admin')) {
     res.status(404).json({ error: 'Case not found.' })
-    return null
-  }
-  const isOwner = supportCase.user_id === req.user.id
-  if (!isOwner && req.user.role !== 'admin') {
-    res.status(403).json({ error: 'Not authorized to view this case.' })
     return null
   }
   return supportCase

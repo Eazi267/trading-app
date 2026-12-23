@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PiggyBank, Lock, Receipt, Tag, Clock, Clock3, TrendingUp, TrendingDown, ArrowRight, X as XIcon } from 'lucide-react'
+import { PiggyBank, Lock, Receipt, Tag, Clock, Clock3, TrendingUp, TrendingDown, ArrowRight, ChevronRight, X as XIcon } from 'lucide-react'
+import FeeBalanceSheet from '../components/FeeBalanceSheet.jsx'
 import { PhoneTabs } from '../components/PhoneKit.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import Layout from '../components/Layout.jsx'
@@ -11,7 +12,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { getTier } from '../config/tiers.js'
 import { resolveDisplayCurrency, formatCurrency } from '../config/currencies.js'
-import AdminBalanceView from './AdminBalanceView.jsx'
+import AdminBalanceView from './admin/money/AdminBalanceView.jsx'
 
 function formatMoney(n) {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -44,6 +45,8 @@ export default function Balance() {
   const { settings } = useSettings()
   const navigate = useNavigate()
   const [ptab, setPtab] = useState('overview') // phone section
+  // Stage 59: tapping the Fee balance card opens a sheet with what is owed and a Pay button (/balance?fees=1 opens it straight away)
+  const [feeOpen, setFeeOpen] = useState(() => new URLSearchParams(window.location.search).get('fees') === '1')
 
   if (currentUser.role === 'admin') {
     return (
@@ -62,7 +65,8 @@ export default function Balance() {
   // A Fee Balance payment already sitting in the approval queue —
   // checked from real pending-transaction data, not local state, so
   // this stays correct even after navigating away and back.
-  const hasPendingFeePayment = transactions.some((t) => t.type === 'fee_payment' && t.status === 'pending')
+  const pendingFeePayment = transactions.find((t) => t.type === 'fee_payment' && t.status === 'pending' && t.userId === currentUser.id)
+  const hasPendingFeePayment = !!pendingFeePayment
 
   const { dataReady: _dataReady } = useApp()
   if (!_dataReady) return <Layout pageTitle="Balance"><PageSkeleton /></Layout>
@@ -155,16 +159,28 @@ export default function Balance() {
             </div>
           )}
           {outstandingFees > 0 && (
-            <div className="dz-card u-border-color-danger">
+            <button type="button" className="dz-card fee-card-btn u-border-color-danger" onClick={() => setFeeOpen(true)} aria-haspopup="dialog" data-testid="fee-card">
               <div className="dz-label"><Receipt size={13} style={{ marginRight: 6, verticalAlign: -2 }} />{tr('Fee balance')}</div>
               <div className="dz-num mono pnl-down">-{formatMoney(outstandingFees)}</div>
               {displayCurrency.code !== 'USD' && (
                 <div className="dz-muted">≈ -{formatCurrency(outstandingFees, displayCurrency.code)}</div>
               )}
-            </div>
+              <span className="fee-card-cue">{hasPendingFeePayment ? (pendingFeePayment?.clientConfirmed ? tr('Awaiting approval') : tr('Send it and add proof')) : tr('See what you owe and pay it')} <ChevronRight size={14} /></span>
+            </button>
           )}
         </aside>
       </div>
+
+      <FeeBalanceSheet
+        open={feeOpen && outstandingFeeList.length > 0}
+        onClose={() => setFeeOpen(false)}
+        fees={outstandingFeeList}
+        totalOwed={totalOwed}
+        hasPendingPayment={hasPendingFeePayment}
+        pendingPayment={pendingFeePayment}
+        timeLeftOf={formatTimeLeft}
+        onContinue={() => { setFeeOpen(false); navigate('/transactions?fee=1') }}
+      />
 
       {pendingSessionSettlements !== 0 && (
         <p className={'dz-note pg-info pk-sec' + (ptab === 'overview' ? ' on' : '')}>
@@ -174,7 +190,7 @@ export default function Balance() {
 
       {pendingCappedProfit > 0 && (
         <p className={'dz-note pg-info pk-sec' + (ptab === 'overview' ? ' on' : '')}>
-          A recent session outperformed its tier's payout cap. The extra {formatMoney(pendingCappedProfit)} is held until
+          A recent session earned more than its payout limit. The extra {formatMoney(pendingCappedProfit)} is held until
           your account manager applies a release fee for it and you pay it in full — check Outstanding Fees below,
           or contact your account manager if you don't see one yet.
         </p>
@@ -224,14 +240,14 @@ export default function Balance() {
             <button
               className="fee-pay-btn"
               type="button"
-              onClick={() => navigate(`/transactions?fee=1&amount=${totalOwed.toFixed(2)}`)}
-              disabled={hasPendingFeePayment}
+              onClick={() => setFeeOpen(true)}
+              disabled={hasPendingFeePayment && !!pendingFeePayment?.clientConfirmed}
             >
-              {hasPendingFeePayment ? tr('Awaiting approval') : tr('Pay this fee')}
+              {hasPendingFeePayment ? (pendingFeePayment?.clientConfirmed ? tr('Awaiting approval') : tr('Send it and add proof')) : tr('Pay this fee')}
             </button>
           </div>
           <p className="u-fs-12_c-text-muted_p-0-20-16">
-            Takes you to the Deposit page to pick how you're sending it — needs admin approval, same as any deposit, before it actually clears anything.
+            {tr('Next you will see where to send it and add your proof. It needs admin approval, like any deposit, before it clears anything.')}
           </p>
         </div>
       )}
@@ -274,7 +290,7 @@ export default function Balance() {
                       </span>
                       {!isAwaiting && !isCancelled && <span>{s.leverage}x leverage</span>}
                       {awaitingCertification && <span className="u-c-accent-bright">{tr('Awaiting certification')}</span>}
-                      {wasCapped && <span>Tier cap reached — extra {formatMoney(s.excessPending || (s.rawPnl - s.payout))} pending review</span>}
+                      {wasCapped && <span>Payout limit reached — extra {formatMoney(s.excessPending || (s.rawPnl - s.payout))} pending review</span>}
                     </div>
                   </div>
                   <div className={`mono-inline ${(isAwaiting || isCancelled ? undefined : (isProfitLike ? 'pnl-up' : 'pnl-down')) ?? ''} u-fs-16_flex-none`}>

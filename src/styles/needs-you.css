@@ -1,0 +1,153 @@
+/* Stage 61: the admin "Needs you" queue (src/pages/admin/money/queue/). Colours come from the site's own tokens, so every
+   colour scheme the admin picks restyles it. The active card is outlined in the accent colour. */
+
+.ny { padding: 18px; }
+.ny-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.ny-bignum { display: flex; align-items: baseline; gap: 10px; }
+.ny-bignum b { font-size: clamp(40px, 7vw, 56px); line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ny-bignum span { color: var(--text-muted); font-size: var(--fs-sm, 14px); }
+.ny-stats { display: flex; gap: 8px 18px; flex-wrap: wrap; color: var(--text-muted); font-size: var(--fs-xs, 12.5px); }
+.ny-stats b { color: var(--text); font-weight: 600; margin-left: 4px; }
+
+.ny-filters { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; margin: 0 -2px; scrollbar-width: none; }
+.ny-filters::-webkit-scrollbar { display: none; }
+.ny-filter { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-xs, 13px); font-weight: 600; cursor: pointer; }
+.ny-filter.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.ny-filter:hover { color: var(--text); border-color: var(--text-muted); }
+.ny-filter.on:hover { color: var(--bg); }
+.ny-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ny-filter.on .ny-count { background: color-mix(in srgb, var(--bg) 22%, transparent); color: var(--bg); }
+
+.ny-group + .ny-group { margin-top: 18px; }
+.ny-group-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-xs, 12.5px); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.ny-group-toggle { width: 100%; background: none; border: 0; padding: 4px 0; cursor: pointer; text-align: left; font-family: inherit; min-height: 36px; }
+.ny-group-toggle svg { margin-left: auto; transition: transform .2s ease; }
+.ny svg.is-up { transform: rotate(180deg); }
+.ny-list { display: grid; gap: 12px; }
+
+/* ---- a card ---- */
+.ny-card { position: relative; display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); scroll-margin: 90px 0 24px; transition: box-shadow .15s ease, border-color .15s ease; }
+.ny-card.is-waiting { background: var(--surface-2); }
+.ny-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px -16px var(--accent); }
+.ny-card.is-armed { box-shadow: 0 0 0 2px var(--accent), 0 14px 34px -14px var(--accent); }
+.ny-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ny-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.ny-card.is-waiting .ny-ic { background: var(--surface); }
+.ny-t-deposit .ny-ic, .ny-t-session .ny-ic.is-gain { color: var(--success); }
+.ny-t-withdrawal .ny-ic { color: var(--warning); }
+.ny-t-fee_payment .ny-ic { color: var(--accent-bright, var(--accent)); }
+.ny-body { min-width: 0; display: grid; gap: 6px; }
+.ny-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.ny-client { font-weight: 700; font-size: var(--fs-md, 15px); color: var(--text); overflow-wrap: anywhere; }
+.ny-type { font-weight: 600; font-size: var(--fs-xs, 12.5px); color: var(--text-muted); }
+.ny-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ny-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ny-card.is-waiting .ny-chip { background: var(--surface); }
+.ny-chip-good { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+.ny-chip-wait { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+.ny-chip-hold { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+.ny-age-slow { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+.ny-age-late { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.ny-amt { display: grid; justify-items: end; gap: 2px; font-size: clamp(20px, 3.4vw, 26px); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ny-amt small { font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--text-muted); }
+.ny-amt.is-gain { color: var(--success); }
+.ny-amt.is-loss { color: var(--danger); }
+
+.ny-facts { display: grid; gap: 8px; margin: 0; padding: 12px 0 0; border-top: 1px dashed var(--border); }
+.ny-facts:empty { display: none; }
+.ny-fact { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.ny-fact dt { flex: none; width: 138px; color: var(--text-muted); font-size: var(--fs-xs, 12.5px); }
+.ny-fact dd { margin: 0; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-sm, 13.5px); overflow-wrap: anywhere; }
+.ny-copyable { word-break: break-all; }
+.ny-none { color: var(--text-muted); font-style: normal; }
+.ny-sub { color: var(--text-muted); font-size: 12px; }
+.ny-covers { display: grid; gap: 4px; }
+.ny-note { margin: 0; font-size: var(--fs-xs, 12.5px); color: var(--text-muted); }
+.ny-note-wait { color: var(--warning); font-weight: 600; }
+.ny-warn { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--text); font-size: var(--fs-xs, 12.5px); }
+.ny-warn svg { flex: none; margin-top: 1px; color: var(--warning); }
+.ny-proof { display: grid; gap: 8px; }
+.ny-proof-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ny-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; background: none; border: 0; color: var(--accent-bright, var(--accent)); font: inherit; font-size: var(--fs-xs, 12.5px); font-weight: 600; cursor: pointer; }
+.ny-link:hover { text-decoration: underline; }
+.ny-error { margin: 0; }
+
+/* ---- session result ---- */
+.ny-split { display: grid; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.ny-dots { display: grid; grid-template-columns: repeat(24, minmax(0, 10px)); justify-content: space-between; max-width: 340px; }
+.ny-dots i { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.ny-split-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.ny-dots i.is-paid, .ny-split-legend i.is-paid { background: var(--success); }
+.ny-dots i.is-held, .ny-split-legend i.is-held { background: var(--warning); }
+.ny-split-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-xs, 12.5px); color: var(--text-muted); }
+.ny-split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ny-split-legend b { color: var(--text); }
+.ny-rule { margin: 0; font-size: var(--fs-xs, 12.5px); color: var(--text-muted); }
+.ny-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 12px 0 0; list-style: none; border-top: 1px dashed var(--border); }
+.ny-step { display: flex; gap: 9px; align-items: flex-start; min-width: 0; }
+.ny-step-dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); color: var(--text-muted); background: var(--surface); }
+.ny-step.is-done .ny-step-dot { background: var(--success); border-color: var(--success); color: #fff; }
+.ny-step.is-current .ny-step-dot { border-color: var(--accent); color: var(--accent-bright, var(--accent)); }
+.ny-step-txt { display: grid; gap: 1px; min-width: 0; }
+.ny-step-txt b { font-size: var(--fs-xs, 12.5px); }
+.ny-step-txt small { color: var(--text-muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.ny-step.is-todo .ny-step-txt b { color: var(--text-muted); }
+
+/* ---- actions ---- */
+.ny-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.ny-actions-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-right: auto; }
+.ny-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 16px; border-radius: var(--radius-pill); border: 1px solid transparent; font: inherit; font-size: var(--fs-sm, 13.5px); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ny-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ny-btn-primary { background: var(--text); color: var(--bg); }
+.ny-card.is-active .ny-btn-primary, .ny-card.is-armed .ny-btn-primary { background: var(--accent); color: #fff; }
+.ny-btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+.ny-btn-ghost:hover { border-color: var(--text-muted); }
+.ny-btn-danger { background: var(--danger); color: #fff; }
+.ny-kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 16%, transparent); font: inherit; font-size: 11px; font-weight: 700; }
+.ny-armed { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--accent-bg, var(--surface-2)); color: var(--accent-bright, var(--accent)); font-size: var(--fs-sm, 13px); }
+.ny-armed-esc { margin-left: auto; color: var(--text-muted); font-size: 12px; }
+
+.ny-panel { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+.ny-card.is-waiting .ny-panel { background: var(--surface); }
+.ny-panel-title { margin: 0; font-size: var(--fs-xs, 12.5px); color: var(--text-muted); }
+.ny-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ny-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ny-reason { min-height: 32px; padding: 4px 11px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.ny-reason.on { border-color: var(--accent); color: var(--accent-bright, var(--accent)); }
+.ny-reason-input { width: 100%; }
+
+.ny-more { justify-self: center; margin-top: 12px; }
+.ny-empty { display: grid; justify-items: center; gap: 6px; padding: 36px 12px; color: var(--text-muted); text-align: center; }
+.ny-empty b { color: var(--text); font-size: var(--fs-md, 15px); }
+.ny-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
+.ny-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.ny-legend .ny-kbd { background: var(--surface-2); }
+
+/* no keyboard on a phone: hide the key hints there */
+@media (hover: none), (pointer: coarse) { .ny-legend, .ny-kbd { display: none; } }
+
+@media (max-width: 640px) {
+  .ny { padding: 14px; }
+  .ny-card { padding: 14px; }
+  .ny-bignum { display: none; } /* the page hero already shows this number on a phone */
+  .ny-head { margin-bottom: 8px; }
+  .ny-main { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .ny-amt { grid-column: 1 / -1; justify-items: start; grid-auto-flow: column; align-items: baseline; justify-content: space-between; padding-top: 2px; }
+  .ny-fact { flex-direction: column; gap: 2px; }
+  .ny-fact dt { width: auto; }
+  .ny-steps { grid-template-columns: 1fr; }
+  .ny-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .ny-actions-extra { grid-column: 1 / -1; margin-right: 0; }
+  .ny-btn { min-height: 46px; }
+  .ny-actions > .ny-btn:only-of-type { grid-column: 1 / -1; }
+}
+
+/* Stage 61: "Declined by mistake?" strip + small filter row on the Recently resolved card */
+.ny-undo { display: grid; gap: 6px; margin: 0 0 12px; }
+.ny-undo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); background: color-mix(in srgb, var(--warning) 8%, var(--surface)); border-radius: 10px; font-size: 13px; color: var(--text-secondary); }
+.ny-undo-row > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.ny-undo-row b { color: var(--text); font-weight: 600; }
+.ny-undo-x { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.ny-filters-sm { margin: 0; padding: 0; }
+.dz-card-head .ny-filters-sm { margin-left: auto; }
+@media (max-width: 640px) { .ny-undo-row .ny-btn { min-height: 40px; } .ny-undo-x { width: 40px; height: 40px; } }
